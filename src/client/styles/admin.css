@@ -4221,3 +4221,23 @@
 .adm-room__option--busy { cursor: not-allowed; color: var(--color-muted); background: color-mix(in srgb, var(--color-muted) 8%, var(--color-surface)); }
 .adm-room__name { flex: 1; min-width: 0; overflow-wrap: anywhere; font-weight: 500; }
 .adm-room__state { font-size: 0.8125rem; color: var(--color-muted); white-space: nowrap; }
+
+/* ---------- Kitchen orders over a month / year / range ---------- */
+.adm-orders-sum__cats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 20px;
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.adm-orders-day {
+  margin-top: 24px;
+}
+
+.adm-orders-day__date {
+  margin: 0 0 8px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--color-border);
+}
