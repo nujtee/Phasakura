@@ -138,7 +138,7 @@ export function BookingSummary({ quote, headingLevel = 2 }: { quote: QuoteDto; h
         {extra.map((f) => (
           <div key={`${f.optionId}|${f.serviceDate}`} className="summary__line summary__line--sub">
             <dt>
-              {f.name} · {dateText(f.serviceDate)} × {f.quantity}
+              {f.name} · {dateText(f.servedDate ?? f.serviceDate)}{f.servedTime ? ` ${f.servedTime}` : ""} × {f.quantity}
               {f.promoFreeQuantity ? <> <span className="promo__badge promo__badge--free">{fill(promo.foodFreeQty, { n: f.promoFreeQuantity })}</span></> : null}
             </dt>
             <dd>{f.subtotalSatang === 0 ? bt.free : baht(f.subtotalSatang)}</dd>

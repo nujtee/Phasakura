@@ -34,6 +34,8 @@
     "extra",
     "feeColumns",
     "feeValues",
+    "served.date",
+    "served.time",
     "where"
   ],
   "src/worker/repositories/center.repository.ts": [
@@ -56,7 +58,9 @@
     "guard"
   ],
   "src/worker/repositories/food-admin.repository.ts": [
-    "chunk.map((_, j) => `?${j + 1}`).join(\", \")"
+    "chunk.map((_, j) => `?${j + 1}`).join(\", \")",
+    "served.date",
+    "served.time"
   ],
   "src/worker/repositories/inventory.repository.ts": [
     "closed",
@@ -68,6 +72,8 @@
     "guard",
     "netPayment(\"p\")",
     "redeemedHere",
+    "served.date",
+    "served.time",
     "table"
   ],
   "src/worker/repositories/media.repository.ts": [
@@ -84,12 +90,17 @@
     "select",
     "slipPaymentSelect(move)"
   ],
+  "src/worker/repositories/pricing.repository.ts": [
+    "served"
+  ],
   "src/worker/repositories/rbac.repository.ts": [
     "planLock",
     "siteUser()"
   ],
   "src/worker/repositories/report.repository.ts": [
-    "beds"
+    "beds",
+    "served.date",
+    "served.time"
   ],
   "src/worker/repositories/search.repository.ts": [
     "Math.max(1, Math.min(1000, Math.floor(limit)))",

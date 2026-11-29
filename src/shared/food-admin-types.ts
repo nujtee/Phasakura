@@ -32,7 +32,11 @@ export interface FoodOrderDto {
   totalPersons: number;
   kitchenNote: string | null;
   updatedAt: string;
-  lines: { name: string; quantity: number; includedQuantity: number; adults: number; children: number; pricingType: string; cancelled: boolean }[];
+  lines: {
+    name: string; quantity: number; includedQuantity: number; adults: number; children: number; pricingType: string; cancelled: boolean;
+    /** The day and time this dish is really served (its own setting, else the category's — migration 0066). */
+    servedDate: string; servedTime: string | null;
+  }[];
 }
 
 /** Kitchen orders of a range of service days (`to` is the day after the last one). */

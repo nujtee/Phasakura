@@ -22,6 +22,7 @@ import { promotionSaving } from "../repositories/promotion.repository.ts";
 import { MAX_STAYS_PER_BOOKING } from "../../shared/booking-types.ts";
 import { depositFor, payLaterOfNights } from "../../shared/booking-rules.ts";
 import { DEFAULT_TIMEZONE, addDays, dayOfWeek, localDateTimeIn, todayIn } from "../../shared/dates.ts";
+import { servedAt } from "../../shared/food-served.ts";
 import { ConflictError, HttpError, NotFoundError, ValidationError } from "../http/errors.ts";
 import type { AccommodationRepository, UnitRow } from "../repositories/accommodation.repository.ts";
 import type { ExtraBedRepository, ExtraBedSettingsRow } from "../repositories/extra-bed.repository.ts";
@@ -231,6 +232,9 @@ export class QuoteService {
           url, alt: alts.get(o.image_asset_id!) ?? name, width: o.image_width ?? null, height: o.image_height ?? null,
           srcset: this.images?.srcset(renditions.get(o.image_asset_id!), { key: o.image_key, width: o.image_width }) ?? null,
         } : null,
+        // Only when the dish has its own (migration 0066): the page then says so at the dish.
+        ...(o.service_time != null ? { serviceTime: o.service_time } : {}),
+        ...(o.service_day_offset != null ? { serviceDayOffset: o.service_day_offset } : {}),
       }];
     }));
   }
@@ -607,6 +611,7 @@ export class QuoteService {
             categoryCode: category.code,
             name: menu.optionName(option.id) ?? option.code,
             serviceDate,
+            ...servedFields(serviceDate, category, option),
             pricingType: option.pricing_type,
             adults,
             children,
@@ -685,6 +690,7 @@ export class QuoteService {
           categoryCode: category.code,
           name: menu.optionName(option.id) ?? option.code,
           serviceDate: sel.serviceDate,
+          ...servedFields(sel.serviceDate, category, option),
           pricingType: option.pricing_type,
           adults,
           children,
@@ -877,4 +883,11 @@ export function searchPrices(rules: PricingRuleRow[], nights: string[], base: nu
     ...(dtos.some((d) => d.listPriceSatang !== undefined) ? { list: dtos.map((d) => d.listPriceSatang ?? d.priceSatang) } : {}),
     ...(promotions.length ? { promotions } : {}),
   };
+}
+
+/** The day / time a dish is really served, for a line DTO (migration 0066). */
+function servedFields(serviceDate: string, category: FoodCategoryRow, option: FoodOptionRow): { servedDate: string; servedTime: string | null } {
+  const at = servedAt(serviceDate, { time: category.service_time, dayOffset: category.service_day_offset },
+    { time: option.service_time ?? null, dayOffset: option.service_day_offset ?? null });
+  return { servedDate: at.date, servedTime: at.time };
 }

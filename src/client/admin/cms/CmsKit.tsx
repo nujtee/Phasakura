@@ -290,7 +290,7 @@ export function CmsForm({
         : (f.values ?? []).map((v) => ({ value: String(v), label: enumLabel(c, f.key, v) }));
       control = (
         <select {...common} value={values[f.key]} onChange={(e) => set(f.key, e.currentTarget.value)}>
-          {(!f.required || f.kind === "ref") && <option value="">{c.ui.none}</option>}
+          {(!f.required || f.kind === "ref") && <option value="">{f.followsCategory ? c.ui.followCategory : c.ui.none}</option>}
           {opts.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
         </select>
       );
@@ -321,7 +321,8 @@ export function CmsForm({
     const hint = f.ceYear ? (Number.isInteger(yearNow) && yearNow >= 1000
       ? format(c.hints.yearShown, { ce: toCeYear(yearNow), be: toCeYear(yearNow) + BE_OFFSET }) : c.hints.year)
       : f.kind === "link" ? c.hints.link : f.kind === "datetime" ? c.hints.datetime : f.kind === "slug" ? c.hints.slug
-      : f.kind === "code" && !record ? (f.lettersOnly ? c.hints.codeLetters : c.hints.code) : undefined;
+      : f.kind === "code" && !record ? (f.lettersOnly ? c.hints.codeLetters : c.hints.code)
+      : f.followsCategory && f.kind === "time" ? c.hints.followCategory : undefined;
     return (
       <div key={f.key} className="adm-field">
         <label htmlFor={id}>{label(f.key)}{f.required && <span aria-hidden="true"> *</span>}</label>

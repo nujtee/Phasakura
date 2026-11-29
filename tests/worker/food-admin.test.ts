@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import type { PublicBookingDto, QuoteDto } from "../../src/shared/booking-types.ts";
+import type { FoodCatalogueDto, PublicBookingDto, QuoteDto } from "../../src/shared/booking-types.ts";
 import type { FoodCapacityDto, FoodOrderDto } from "../../src/shared/food-admin-types.ts";
 import { Harness } from "../helpers/harness.ts";
 
@@ -33,6 +33,64 @@ const orders = (h: Harness, token: string, query = "from=2027-01-12&to=2027-01-1
   h.api<{ orders: FoodOrderDto[] }>("GET", `/api/admin/food-orders?${query}`, { token });
 
 describe("kitchen orders (spec §24)", () => {
+  it("a dish with its own serving time / day: the booking page, the quote, the booking and the kitchen all say when", async () => {
+    const h = new Harness({ seed: true });
+    const editor = await staff(h, ["food.view", "food.edit"]);
+    const made = await h.api<{ id: string; serviceTime: string | null; serviceDayOffset: number | null }>("POST", "/api/admin/cms/foodOption", {
+      token: editor, body: { foodCategoryId: "dev_food_dinner", pricingType: "PER_PERSON", priceSatang: 12000, childPricing: "FULL", minQuantity: 1,
+        status: "ACTIVE", serviceTime: "07:30", serviceDayOffset: 1, translations: { th: { name: "ข้าวต้มไก่" } } },
+    });
+    assert.equal(made.status, 201, JSON.stringify(made.body));
+    assert.deepEqual([made.data.serviceTime, made.data.serviceDayOffset], ["07:30", 1]);
+    const bad = await h.api("PATCH", `/api/admin/cms/foodOption/${made.data.id}`, { token: editor, body: { serviceDayOffset: 2 } });
+    assert.equal(bad.status, 422);
+
+    const menu = await h.api<FoodCatalogueDto>("GET", "/api/public/food-options?checkIn=2027-01-12&checkOut=2027-01-13&lang=th");
+    assert.equal(menu.status, 200, JSON.stringify(menu.body));
+    const dinner = menu.data.categories.find((c) => c.code === "DINNER")!;
+    assert.deepEqual([dinner.serviceTime, dinner.serviceDayOffset], ["18:30", 0]);
+    const soup = dinner.options.find((o) => o.id === made.data.id)!;
+    assert.deepEqual([soup.serviceTime, soup.serviceDayOffset], ["07:30", 1]);
+    assert.equal(dinner.options.find((o) => o.id === "dev_food_dinner_a")!.serviceTime, undefined, "a dish without its own time follows the category");
+
+    const body = {
+      checkIn: "2027-01-12", checkOut: "2027-01-13", adults: 2, children: 0, lang: "th", stay: { kind: "UNIT", unitId: "dev_house_02" },
+      food: [{ optionId: made.data.id, serviceDate: "2027-01-12", adults: 2 }, { optionId: "dev_food_dinner_a", serviceDate: "2027-01-12", adults: 2 }],
+    };
+    const q = await h.api<QuoteDto>("POST", "/api/public/bookings/quote", { body });
+    assert.equal(q.status, 200, JSON.stringify(q.body));
+    const when = (lines: QuoteDto["food"]) => lines.map((f) => [f.name, f.serviceDate, f.servedDate, f.servedTime]).sort();
+    const expected = [["ข้าวต้มไก่", "2027-01-12", "2027-01-13", "07:30"], ["อาหารเย็น A", "2027-01-12", "2027-01-12", "18:30"]];
+    assert.deepEqual(when(q.data.food), expected);
+    const res = await h.api<PublicBookingDto>("POST", "/api/public/bookings", {
+      body: { ...body, customer: { name: "Soup Guest", phone: "0812345678" }, privacyAccepted: true, expectedTotalSatang: q.data.totalSatang, idempotencyKey: key() },
+    });
+    assert.equal(res.status, 201, JSON.stringify(res.body));
+    assert.deepEqual(when(res.data.food), expected, "the booking reads the same");
+
+    const kitchen = await staff(h, ["food_orders.view"]);
+    const list = await orders(h, kitchen);
+    const order = list.data.orders.find((o) => o.bookingCode === res.data.bookingCode)!;
+    assert.deepEqual(order.lines.map((l) => [l.name, l.servedDate, l.servedTime]), [["อาหารเย็น A", "2027-01-12", "18:30"], ["ข้าวต้มไก่", "2027-01-13", "07:30"]]);
+
+    // Worker deployed before migration 0066: every dish follows its category and nothing breaks.
+    h.db.run("ALTER TABLE food_options DROP COLUMN service_time");
+    h.db.run("ALTER TABLE food_options DROP COLUMN service_day_offset");
+    const menuBefore = await h.api<FoodCatalogueDto>("GET", "/api/public/food-options?checkIn=2027-01-12&checkOut=2027-01-13&lang=th");
+    assert.equal(menuBefore.status, 200, JSON.stringify(menuBefore.body));
+    assert.equal(menuBefore.data.categories.find((c) => c.code === "DINNER")!.options.find((o) => o.id === made.data.id)!.serviceTime, undefined);
+    const quoteBefore = await h.api<QuoteDto>("POST", "/api/public/bookings/quote", { body: { ...body, stay: { kind: "UNIT", unitId: "dev_vip_01" } } });
+    assert.equal(quoteBefore.status, 200, JSON.stringify(quoteBefore.body));
+    assert.deepEqual(when(quoteBefore.data.food), [["ข้าวต้มไก่", "2027-01-12", "2027-01-12", "18:30"], ["อาหารเย็น A", "2027-01-12", "2027-01-12", "18:30"]]);
+    const ordersBefore = await orders(h, kitchen);
+    assert.deepEqual(ordersBefore.data.orders.find((o) => o.bookingCode === res.data.bookingCode)!.lines.map((l) => [l.servedDate, l.servedTime]),
+      [["2027-01-12", "18:30"], ["2027-01-12", "18:30"]]);
+    const admin = await staff(h, ["bookings.view"]);
+    const detail = await h.api<{ food: QuoteDto["food"] }>("GET", `/api/admin/bookings/${res.data.bookingCode}`, { token: admin });
+    assert.equal(detail.status, 200, JSON.stringify(detail.body));
+    assert.equal(detail.data.food.length, 2);
+  });
+
   it("a month, a year or any range of service days; never more than a year at once", async () => {
     const h = new Harness({ seed: true });
     const kitchen = await staff(h, ["food_orders.view"]);

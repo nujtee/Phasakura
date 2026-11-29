@@ -158,7 +158,7 @@ function FoodPreview({ s }: { s: PublicSectionDto }) {
                   {o.image && <ResponsiveImage image={o.image} sizes={IMAGE_SIZES.thumb} className="menu__img" alt="" />}
                   <div className="menu__text">
                     <p className="menu__line">
-                      <span className="menu__name">{o.name}</span>
+                      <span className="menu__name">{o.name}{o.serviceTime && o.serviceTime !== c.serviceTime && <span className="menu__time"> {o.serviceTime}</span>}</span>
                       <span className="menu__leader" aria-hidden="true" />
                       <span className="menu__price">{formatBaht(o.priceSatang, locale.code)} <span className="menu__unit">{unit[o.pricingType]}</span></span>
                     </p>

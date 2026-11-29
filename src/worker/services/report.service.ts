@@ -384,40 +384,51 @@ export class ReportService {
       this.repo.kitchenOrders(c.from, c.toEx), this.repo.kitchenLines(c.from, c.toEx), this.repo.categoryNames(c.lang),
     ]);
     const catName = new Map(cats.map((x) => [x.id, x.name]));
-    const linesByOrder = new Map<string, typeof lines>();
-    for (const l of lines) linesByOrder.set(l.food_order_id, [...(linesByOrder.get(l.food_order_id) ?? []), l]);
+    const orderById = new Map(orders.map((o) => [o.order_id, o]));
+    // Each dish counts on the day and at the time it is really served (its own, else its category's — migration 0066).
     const production = new Map<string, Row>();
-    for (const o of orders) {
+    for (const l of lines) {
+      const o = orderById.get(l.food_order_id);
+      if (!o) continue;
       const confirmed = SOLD.has(o.booking_status);
-      for (const l of linesByOrder.get(o.order_id) ?? []) {
-        const key = `${o.service_date}|${o.category_code}|${l.option_name_snapshot}`;
-        production.set(key, production.get(key) ?? {
-          date: o.service_date, category: catName.get(o.category_id) ?? o.category_code, serviceTime: o.service_time, dish: l.option_name_snapshot,
-        });
-        add(production, key, {
-          portions: confirmed ? l.quantity : 0, portionsPending: confirmed ? 0 : l.quantity, included: l.included_quantity,
-        });
-      }
+      const key = `${l.served_date}|${o.category_code}|${l.served_time ?? ""}|${l.option_name_snapshot}`;
+      production.set(key, production.get(key) ?? {
+        date: l.served_date, category: catName.get(o.category_id) ?? o.category_code, serviceTime: l.served_time, dish: l.option_name_snapshot,
+      });
+      add(production, key, {
+        portions: confirmed ? l.quantity : 0, portionsPending: confirmed ? 0 : l.quantity, included: l.included_quantity,
+      });
     }
     const prodColumns = [col("date", "date"), col("category", "text"), col("serviceTime", "text"), col("dish", "text"),
       col("portions", "int"), col("portionsPending", "int"), col("included", "int")];
-    const prodRows = [...production.values()];
+    const prodRows = [...production.values()].sort((a, b) => `${a.date}|${a.serviceTime ?? ""}`.localeCompare(`${b.date}|${b.serviceTime ?? ""}`));
     const orderColumns = [
       col("date", "date"), col("category", "text"), col("bookingCode", "text"), ...(c.names ? [col("customer", "text")] : []),
       col("item", "text"), col("adults", "int"), col("children", "int"), col("dishes", "text"), col("status", "code"),
       col("paymentStatus", "code"), col("note", "text"),
     ];
-    const orderRows = orders.slice(0, DETAIL_ROW_LIMIT).map((o) => ({
-      date: o.service_date, category: catName.get(o.category_id) ?? o.category_code, bookingCode: o.booking_code,
+    // One row per order and day served: an order whose dishes are served on two days (dinner + next morning) is two rows.
+    const served = new Map<string, { order: (typeof orders)[number]; date: string; lines: typeof lines }>();
+    for (const l of lines) {
+      const o = orderById.get(l.food_order_id);
+      if (!o) continue;
+      const key = `${l.served_date}|${o.order_id}`;
+      const row = served.get(key) ?? { order: o, date: l.served_date, lines: [] };
+      row.lines.push(l);
+      served.set(key, row);
+    }
+    const servedRows = [...served.values()].sort((a, b) => a.date.localeCompare(b.date));
+    const orderRows = servedRows.slice(0, DETAIL_ROW_LIMIT).map(({ order: o, date, lines: ls }) => ({
+      date, category: catName.get(o.category_id) ?? o.category_code, bookingCode: o.booking_code,
       ...(c.names ? { customer: o.customer_name } : {}), item: o.item_name, adults: o.adults, children: o.children,
-      dishes: (linesByOrder.get(o.order_id) ?? []).map((l) => `${l.option_name_snapshot} ×${l.quantity}`).join(", "),
+      dishes: ls.map((l) => `${l.option_name_snapshot} ×${l.quantity}${l.served_time && l.served_time !== o.service_time ? ` (${l.served_time})` : ""}`).join(", "),
       status: `ORDER_${o.status}`, paymentStatus: o.payment_status, note: o.kitchen_note,
     }));
     return {
       notes: ["kitchenBasis", ...(c.names ? [] : ["piiHidden"])],
       tables: [
         { key: "production", columns: prodColumns, rows: prodRows, totals: sumRows(prodRows, prodColumns), truncated: false },
-        { key: "orders", columns: orderColumns, rows: orderRows, totals: null, truncated: orders.length > DETAIL_ROW_LIMIT },
+        { key: "orders", columns: orderColumns, rows: orderRows, totals: null, truncated: servedRows.length > DETAIL_ROW_LIMIT },
       ],
     };
   }

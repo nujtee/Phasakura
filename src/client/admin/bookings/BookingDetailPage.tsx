@@ -211,7 +211,7 @@ export function BookingDetailPage({ code }: { code: string }) {
               <tbody>
                 {[...includedFood, ...extraFood].map((f) => (
                   <tr key={`${f.optionId}|${f.serviceDate}|${f.includedQuantity}`}>
-                    <td>{stayDate(f.serviceDate)}</td>
+                    <td>{stayDate(f.servedDate ?? f.serviceDate)}{f.servedTime && <span className="adm-muted adm-small"> {f.servedTime}</span>}</td>
                     <td>{f.name} <span className="adm-muted adm-small">{f.categoryCode}</span></td>
                     <td className="adm-num">{f.quantity}{f.pricingType === "PER_PERSON" && <span className="adm-muted adm-small"> ({f.adults}+{f.children})</span>}</td>
                     <td className="adm-num">{f.includedQuantity > 0 ? t.bk.included : baht(f.subtotalSatang)}</td>
