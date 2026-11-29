@@ -2,7 +2,7 @@ import type { BookingStatus, PaymentStatus } from "../../shared/booking-types.ts
 import { addDays, diffDays, isIsoDate, todayIn, DEFAULT_TIMEZONE } from "../../shared/dates.ts";
 import {
   FOOD_ORDER_FLOW, FOOD_ORDER_STATUSES,
-  type FoodCapacityDto, type FoodCategoryRefDto, type FoodOrderDto, type FoodOrderStatus,
+  type FoodCapacityDto, type FoodCategoryRefDto, type FoodOrdersDto, type FoodOrderStatus,
 } from "../../shared/food-admin-types.ts";
 import type { LocaleCode } from "../../shared/i18n/locales.ts";
 import type { D1DatabaseLike } from "../env.ts";
@@ -15,6 +15,10 @@ import type { AuthorizationService } from "./authorization.service.ts";
 import type { SecurityLogService } from "./security-log.service.ts";
 
 const MAX_DAYS = 62;
+/** Kitchen orders can be read a whole year at a time. */
+const ORDERS_MAX_DAYS = 366;
+/** Orders returned at once; more than this and the answer says it was cut. */
+const ORDERS_LIMIT = 1000;
 /** A kitchen order is only worked on once the booking is paid / in house. */
 const WORKABLE_BOOKING = new Set(["CONFIRMED", "CHECKED_IN", "CHECKED_OUT"]);
 
@@ -32,13 +36,13 @@ export class FoodAdminService {
     return todayIn((await this.inventory.siteTimezone()) ?? DEFAULT_TIMEZONE, this.clock());
   }
 
-  private range(from: string | undefined, to: string | undefined, today: string, defaultDays: number) {
+  private range(from: string | undefined, to: string | undefined, today: string, defaultDays: number, maxDays = MAX_DAYS) {
     const start = from ?? today;
     const end = to ?? addDays(start, defaultDays);
     if (!isIsoDate(start)) throw new ValidationError({ from: "INVALID_DATE" });
     if (!isIsoDate(end)) throw new ValidationError({ to: "INVALID_DATE" });
     const days = diffDays(start, end);
-    if (days < 1 || days > MAX_DAYS) throw new ValidationError({ to: "RANGE_TOO_LONG" });
+    if (days < 1 || days > maxDays) throw new ValidationError({ to: "RANGE_TOO_LONG" });
     return { start, end, days };
   }
 
@@ -107,20 +111,24 @@ export class FoodAdminService {
     actor: AuthContext,
     f: { from?: string; to?: string; categoryId?: string; status?: string },
     meta: RequestMeta,
-  ): Promise<{ from: string; to: string; categories: FoodCategoryRefDto[]; orders: FoodOrderDto[] }> {
+  ): Promise<FoodOrdersDto> {
     await this.authz.requirePermission(actor, "food_orders.view", meta);
-    const { start, end } = this.range(f.from, f.to, await this.today(), 1);
+    const today = await this.today();
+    const { start, end } = this.range(f.from, f.to, today, 1, ORDERS_MAX_DAYS);
     if (f.categoryId !== undefined && !ID_PATTERN.test(f.categoryId)) throw new ValidationError({ categoryId: "INVALID_FORMAT" });
     if (f.status !== undefined && !(FOOD_ORDER_STATUSES as readonly string[]).includes(f.status)) throw new ValidationError({ status: "INVALID_VALUE" });
     const names = this.authz.can(actor, "bookings.view");
-    const [categories, rows] = await Promise.all([
+    const [categories, found] = await Promise.all([
       this.categoryRefs(),
-      this.repo.orders({ from: start, to: end, categoryId: f.categoryId ?? null, status: f.status ?? null }),
+      this.repo.orders({ from: start, to: end, categoryId: f.categoryId ?? null, status: f.status ?? null }, ORDERS_LIMIT + 1),
     ]);
+    const rows = found.slice(0, ORDERS_LIMIT);
     const lines = await this.repo.lines(rows.map((r) => r.id));
     return {
       from: start,
       to: end,
+      today,
+      truncated: found.length > ORDERS_LIMIT,
       categories,
       orders: rows.map((r) => ({
         id: r.id,

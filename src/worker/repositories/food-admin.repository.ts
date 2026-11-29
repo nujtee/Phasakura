@@ -72,7 +72,7 @@ export class FoodAdminRepository {
       .bind(categoryId, date, max, now);
   }
 
-  async orders(f: { from: string; to: string; categoryId: string | null; status: string | null }) {
+  async orders(f: { from: string; to: string; categoryId: string | null; status: string | null }, limit: number) {
     const { results } = await this.db
       .prepare(
         `SELECT o.id, o.booking_id, b.booking_code, b.booking_status, b.payment_status, b.customer_name,
@@ -84,9 +84,9 @@ export class FoodAdminRepository {
            JOIN food_categories c ON c.id = o.food_category_id
           WHERE o.service_date >= ?1 AND o.service_date < ?2
             AND (?3 IS NULL OR o.food_category_id = ?3) AND (?4 IS NULL OR o.status = ?4)
-          ORDER BY o.service_date, c.sort_order, c.code, b.booking_code LIMIT 1000`,
+          ORDER BY o.service_date, c.sort_order, c.code, b.booking_code LIMIT ?5`,
       )
-      .bind(f.from, f.to, f.categoryId, f.status)
+      .bind(f.from, f.to, f.categoryId, f.status, limit)
       .all<FoodOrderRow>();
     return results;
   }

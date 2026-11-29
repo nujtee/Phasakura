@@ -3,8 +3,10 @@ import type { AdminUnitDto } from "../../../shared/accommodation-types.ts";
 import { formatBaht } from "../../../shared/booking-rules.ts";
 import { addDays } from "../../../shared/dates.ts";
 import {
-  FOOD_ORDER_FLOW, FOOD_ORDER_STATUSES, type FoodCapacityDto, type FoodCategoryRefDto, type FoodOrderDto, type FoodOrderStatus,
+  FOOD_ORDER_FLOW, FOOD_ORDER_STATUSES, type FoodCapacityDto, type FoodCategoryRefDto, type FoodOrderDto, type FoodOrdersDto,
+  type FoodOrderStatus,
 } from "../../../shared/food-admin-types.ts";
+import { ORDER_RANGE_MODES, orderRange, shiftOrderRange, type OrderRangeMode } from "../../../shared/food-order-range.ts";
 import { format } from "../../../shared/i18n/admin-messages.ts";
 import type { LocaleCode } from "../../../shared/i18n/locales.ts";
 import { apiGet, apiRequest } from "../../api/client.ts";
@@ -180,28 +182,40 @@ function CapacityGrid() {
   );
 }
 
-/** Kitchen orders (spec §24): per service day, forward-only status, kitchen note. */
+/** Kitchen orders (spec §24): per service day — or a month, a year, any range — forward-only status, kitchen note. */
 export function FoodOrdersPage() {
   const { t, c, can, href, locale } = useAdmin();
-  const [date, setDate] = useState<string | null>(null);
+  const [mode, setMode] = useState<OrderRangeMode>("day");
+  /** A day inside the day / month / year shown; null = today (the server says which day that is). */
+  const [anchor, setAnchor] = useState<string | null>(null);
+  const [custom, setCustom] = useState<{ from: string; to: string } | null>(null);
+  const [today, setToday] = useState<string | null>(null);
   const [status, setStatus] = useState("");
-  const [data, setData] = useState<{ from: string; categories: FoodCategoryRefDto[]; orders: FoodOrderDto[] } | null>(null);
+  const [data, setData] = useState<FoodOrdersDto | null>(null);
   const [message, setMessage] = useState<{ kind: "error" | "success"; text: string } | null>(null);
   const [notes, setNotes] = useState<Record<string, string>>({});
   const manage = can("food_orders.manage");
+  const base = anchor ?? today;
 
   const load = useCallback(async () => {
     try {
       const q = new URLSearchParams();
-      if (date) { q.set("from", date); q.set("to", addDays(date, 1)); }
+      // Before the first answer nobody knows "today" here: ask without dates and the server uses its own.
+      if (base && (anchor || mode !== "day")) {
+        const r = orderRange(mode, base, custom?.from, custom?.to);
+        q.set("from", r.from);
+        q.set("to", r.to);
+      }
       if (status) q.set("status", status);
-      const res = await apiGet<{ from: string; categories: FoodCategoryRefDto[]; orders: FoodOrderDto[] }>(`/api/admin/food-orders?${q.toString()}`);
+      const res = await apiGet<FoodOrdersDto>(`/api/admin/food-orders?${q.toString()}`);
       setData(res);
+      setToday(res.today);
       setNotes(Object.fromEntries(res.orders.map((o) => [o.id, o.kitchenNote ?? ""])));
+      setMessage((m) => (m?.kind === "error" ? null : m));
     } catch (err) {
       setMessage({ kind: "error", text: detailMessage(t, err) });
     }
-  }, [date, status, t]);
+  }, [mode, anchor, base, custom, status, t]);
   useEffect(() => { void load(); }, [load]);
 
   async function update(o: FoodOrderDto, next: FoodOrderStatus, note?: string) {
@@ -216,20 +230,75 @@ export function FoodOrdersPage() {
   }
 
   const sLabel = (s: string) => (c.orders as Record<string, string>)[`s${s}`] ?? s;
-  const day = data?.from ?? date ?? "";
-  const grouped = (data?.categories ?? []).map((cat) => ({ cat, orders: (data?.orders ?? []).filter((o) => o.categoryId === cat.id) })).filter((g) => g.orders.length);
+  const day = base ?? data?.from ?? "";
+  const range = custom ?? { from: day, to: day };
+  const yearOf = (d: string) => Number(d.slice(0, 4));
+  const yearFmt = new Intl.DateTimeFormat(locale.code, { year: "numeric", timeZone: "UTC" });
+  const dayFmt = new Intl.DateTimeFormat(locale.code, { weekday: "short", day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
+  const years = day ? [...new Set([yearOf(day), ...Array.from({ length: 7 }, (_, i) => yearOf(today ?? day) - 4 + i)])].sort((x, y) => x - y) : [];
+  const orders = data?.orders ?? [];
+  const live = orders.filter((o) => o.status !== "CANCELLED");
+  const covers = (list: FoodOrderDto[]) => list.filter((o) => o.status !== "CANCELLED").reduce((a, o) => a + o.totalPersons, 0);
+  const many = !!data && addDays(data.from, 1) !== data.to;
+  /** One block per service day, each with its meal categories. */
+  const days = [...new Set(orders.map((o) => o.serviceDate))].map((date) => ({
+    date,
+    groups: (data?.categories ?? []).map((cat) => ({ cat, orders: orders.filter((o) => o.serviceDate === date && o.categoryId === cat.id) })).filter((g) => g.orders.length),
+  }));
+  const pickMode = (next: OrderRangeMode) => {
+    if (next === "custom" && !custom && day) setCustom(mode === "day" ? { from: day, to: day } : (() => { const r = orderRange(mode, day); return { from: r.from, to: addDays(r.to, -1) }; })());
+    setMode(next);
+  };
 
   return (
     <section>
       <h1 className="adm-h1">{c.orders.title}</h1>
       <div className="adm-filters">
         <label className="adm-field adm-field--inline">
-          <span>{c.orders.date}</span>
-          <input type="date" value={day} onChange={(e) => setDate(e.currentTarget.value || null)} />
+          <span>{c.orders.range}</span>
+          <select name="range" value={mode} onChange={(e) => pickMode(e.currentTarget.value as OrderRangeMode)}>
+            {ORDER_RANGE_MODES.map((m) => <option key={m} value={m}>{c.orders[`range_${m}`]}</option>)}
+          </select>
         </label>
-        <Button variant="secondary" onClick={() => day && setDate(addDays(day, -1))}>←</Button>
-        <Button variant="secondary" onClick={() => setDate(null)}>{c.ui.today}</Button>
-        <Button variant="secondary" onClick={() => day && setDate(addDays(day, 1))}>→</Button>
+        {mode === "day" && (
+          <label className="adm-field adm-field--inline">
+            <span>{c.orders.date}</span>
+            <input type="date" value={day} onChange={(e) => setAnchor(e.currentTarget.value || null)} />
+          </label>
+        )}
+        {mode === "month" && (
+          <label className="adm-field adm-field--inline">
+            <span>{c.orders.month}</span>
+            <input type="month" value={day.slice(0, 7)} onChange={(e) => setAnchor(e.currentTarget.value ? `${e.currentTarget.value}-01` : null)} />
+          </label>
+        )}
+        {mode === "year" && (
+          <label className="adm-field adm-field--inline">
+            <span>{c.orders.year}</span>
+            <select name="year" value={day ? String(yearOf(day)) : ""} onChange={(e) => setAnchor(`${e.currentTarget.value}-01-01`)}>
+              {years.map((y) => <option key={y} value={y}>{yearFmt.format(new Date(Date.UTC(y, 0, 1)))}</option>)}
+            </select>
+          </label>
+        )}
+        {mode === "custom" && (
+          <>
+            <label className="adm-field adm-field--inline">
+              <span>{c.ui.from}</span>
+              <input type="date" value={range.from} onChange={(e) => { const v = e.currentTarget.value; if (v) setCustom({ from: v, to: range.to }); }} />
+            </label>
+            <label className="adm-field adm-field--inline">
+              <span>{c.ui.to}</span>
+              <input type="date" value={range.to} min={range.from} onChange={(e) => { const v = e.currentTarget.value; if (v) setCustom({ from: range.from, to: v }); }} />
+            </label>
+          </>
+        )}
+        {mode !== "custom" && (
+          <>
+            <Button variant="secondary" aria-label={c.ui.previous} onClick={() => day && setAnchor(shiftOrderRange(mode, day, -1))}>←</Button>
+            <Button variant="secondary" onClick={() => setAnchor(null)}>{c.orders[`now_${mode}`]}</Button>
+            <Button variant="secondary" aria-label={c.ui.next} onClick={() => day && setAnchor(shiftOrderRange(mode, day, 1))}>→</Button>
+          </>
+        )}
         <label className="adm-field adm-field--inline">
           <span>{c.orders.status}</span>
           <select value={status} onChange={(e) => setStatus(e.currentTarget.value)}>
@@ -240,15 +309,32 @@ export function FoodOrdersPage() {
       </div>
       {message && <Alert kind={message.kind}>{message.text}</Alert>}
       {!data && !message && <p role="status">{t.common.loading}</p>}
-      {data && grouped.length === 0 && <div className="adm-empty">{c.orders.empty}</div>}
-      {grouped.map(({ cat, orders }) => (
-        <div key={cat.id} className="adm-card">
+      {data?.truncated && <Alert kind="error">{format(c.orders.truncated, { n: orders.length })}</Alert>}
+      {data && days.length === 0 && <div className="adm-empty">{many ? c.orders.emptyRange : c.orders.empty}</div>}
+      {many && days.length > 0 && (
+        <div className="adm-card adm-orders-sum">
           <h2 className="adm-h2">
-            {catName(cat, locale.code)}{cat.serviceTime ? ` · ${cat.serviceTime}` : ""}
-            {" — "}{format(c.orders.persons, { n: orders.filter((o) => o.status !== "CANCELLED").reduce((a, o) => a + o.totalPersons, 0) })}
+            {dayFmt.format(new Date(`${data.from}T00:00:00Z`))} – {dayFmt.format(new Date(`${addDays(data.to, -1)}T00:00:00Z`))}
           </h2>
+          <p>{format(c.orders.summary, { orders: live.length, days: new Set(live.map((o) => o.serviceDate)).size, covers: covers(orders) })}</p>
+          <ul className="adm-orders-sum__cats">
+            {(data.categories ?? []).map((cat) => ({ cat, list: live.filter((o) => o.categoryId === cat.id) })).filter((x) => x.list.length).map(({ cat, list }) => (
+              <li key={cat.id}><strong>{catName(cat, locale.code)}</strong> {format(c.orders.persons, { n: covers(list) })}</li>
+            ))}
+          </ul>
+        </div>
+      )}
+      {days.map(({ date, groups }) => (
+        <div key={date} className={many ? "adm-orders-day" : undefined}>
+          {many && <h2 className="adm-h2 adm-orders-day__date">{dayFmt.format(new Date(`${date}T00:00:00Z`))}</h2>}
+          {groups.map(({ cat, orders: list }) => (
+        <div key={cat.id} className="adm-card">
+          <h3 className="adm-h2">
+            {catName(cat, locale.code)}{cat.serviceTime ? ` · ${cat.serviceTime}` : ""}
+            {" — "}{format(c.orders.persons, { n: covers(list) })}
+          </h3>
           <ul className="adm-orders">
-            {orders.map((o) => {
+            {list.map((o) => {
               const idx = FOOD_ORDER_FLOW.indexOf(o.status);
               const next = idx >= 0 && idx < FOOD_ORDER_FLOW.length - 1 ? FOOD_ORDER_FLOW[idx + 1]! : null;
               const paid = ["CONFIRMED", "CHECKED_IN", "CHECKED_OUT"].includes(o.bookingStatus);
@@ -286,6 +372,8 @@ export function FoodOrdersPage() {
               );
             })}
           </ul>
+        </div>
+          ))}
         </div>
       ))}
     </section>

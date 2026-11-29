@@ -33,6 +33,28 @@ const orders = (h: Harness, token: string, query = "from=2027-01-12&to=2027-01-1
   h.api<{ orders: FoodOrderDto[] }>("GET", `/api/admin/food-orders?${query}`, { token });
 
 describe("kitchen orders (spec §24)", () => {
+  it("a month, a year or any range of service days; never more than a year at once", async () => {
+    const h = new Harness({ seed: true });
+    const kitchen = await staff(h, ["food_orders.view"]);
+    const b = await bookWithDinner(h);
+    type Dto = { from: string; to: string; today: string; truncated: boolean; orders: FoodOrderDto[] };
+    const get = (query: string) => h.api<Dto>("GET", `/api/admin/food-orders?${query}`, { token: kitchen });
+
+    const month = await get("from=2027-01-01&to=2027-02-01");
+    assert.equal(month.status, 200, JSON.stringify(month.body));
+    assert.ok(month.data.orders.some((o) => o.bookingCode === b.bookingCode && o.serviceDate === "2027-01-12"));
+    assert.equal(month.data.truncated, false);
+    assert.equal(month.data.today, "2027-01-10");
+    const year = await get("from=2027-01-01&to=2028-01-01");
+    assert.ok(year.data.orders.some((o) => o.bookingCode === b.bookingCode));
+    assert.equal((await get("from=2028-01-01&to=2029-01-01")).status, 200, "a leap year");
+    assert.equal((await get("from=2026-12-01&to=2027-01-01")).data.orders.length, 0, "the month before");
+    assert.equal((await get("from=2027-01-01&to=2028-01-03")).error?.details?.to, "RANGE_TOO_LONG");
+    assert.equal((await get("from=2027-01-12&to=2027-01-12")).error?.details?.to, "RANGE_TOO_LONG", "an empty range");
+    const none = await get("");
+    assert.deepEqual([none.data.from, none.data.to], ["2027-01-10", "2027-01-11"], "no dates = today");
+  });
+
   it("lists orders per service day and moves them forward only once the booking is confirmed", async () => {
     const h = new Harness({ seed: true });
     const kitchen = await staff(h, ["food_orders.view", "food_orders.manage"]);

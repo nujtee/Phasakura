@@ -35,6 +35,18 @@ export interface FoodOrderDto {
   lines: { name: string; quantity: number; includedQuantity: number; adults: number; children: number; pricingType: string; cancelled: boolean }[];
 }
 
+/** Kitchen orders of a range of service days (`to` is the day after the last one). */
+export interface FoodOrdersDto {
+  from: string;
+  to: string;
+  /** Today in the site's time zone. */
+  today: string;
+  /** More orders exist in the range than were returned. */
+  truncated: boolean;
+  categories: FoodCategoryRefDto[];
+  orders: FoodOrderDto[];
+}
+
 export interface FoodCapacityDto {
   from: string;
   to: string;

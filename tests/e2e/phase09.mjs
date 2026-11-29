@@ -428,6 +428,29 @@ await check("kitchen orders: confirm → preparing with note", async () => {
   await pa.screenshot({ path: `${SHOTS}/g-admin-kitchen.png`, fullPage: true });
 });
 
+await check("kitchen orders: by month, by year and a chosen range", async () => {
+  await pa.goto(`${BASE}/en/admin/food-orders`);
+  await pa.locator('select[name="range"]').selectOption("month");
+  await pa.getByLabel("Month", { exact: true }).fill(day(3).slice(0, 7));
+  await pa.getByText(D.bookingCode).first().waitFor();
+  await pa.locator(".adm-orders-sum").getByText(/orders? on \d+ days?/).waitFor();
+  await pa.screenshot({ path: `${SHOTS}/g-admin-kitchen-month.png`, fullPage: true });
+  await pa.getByRole("button", { name: "This month" }).waitFor();
+  await pa.locator('select[name="range"]').selectOption("year");
+  await pa.getByRole("button", { name: "This year" }).waitFor();
+  await pa.locator('select[name="year"]').selectOption(day(3).slice(0, 4));
+  await pa.getByText(D.bookingCode).first().waitFor();
+  await pa.locator('select[name="range"]').selectOption("custom");
+  await pa.getByLabel("From").fill(day(3));
+  await pa.getByLabel("To", { exact: true }).fill(day(4));
+  await pa.getByText(D.bookingCode).first().waitFor();
+  await pa.getByLabel("From").fill(day(40));
+  await pa.getByLabel("To", { exact: true }).fill(day(41));
+  await pa.getByText("No food orders in this period").waitFor();
+  await pa.locator('select[name="range"]').selectOption("day");
+  await pa.getByLabel("Service date").waitFor();
+});
+
 await check("food menu: add a dish, capacity grid", async () => {
   await pa.goto(`${BASE}/en/admin/food`);
   await pa.getByRole("button", { name: "+ Add dish" }).click();
