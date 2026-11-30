@@ -218,6 +218,11 @@ await check("guest: the map shows before a search, nothing coloured yet; skip li
   const label = await pg.locator(`[data-target="${SAKURA}"]`).getAttribute("aria-label");
   assert(/Not checked yet$/.test(label), label);
   assert(await pg.locator(".bmap__svg text", { hasText: "Momiji" }).count() === 1, "plan labels drawn");
+  // On a phone the zoom buttons sit above the map, not on it (they hid the houses behind).
+  const zoomBox = await pg.locator(".bmap__zoom").boundingBox();
+  const mapBox = await pg.locator(".bmap__scroll").boundingBox();
+  assert(zoomBox && mapBox && zoomBox.y + zoomBox.height <= mapBox.y + 1, `zoom buttons above the map: ${JSON.stringify([zoomBox, mapBox])}`);
+  if (SHOTS) await pg.locator(".bmap__frame").screenshot({ path: `${SHOTS}/map-phone-zoom-bar.png` });
   await pg.getByRole("link", { name: "Skip the map, go to the list of stays" }).click();
   assert(await pg.evaluate(() => document.activeElement?.id) === "stay-list", "focus moved to the list");
   if (SHOTS) await pg.screenshot({ path: `${SHOTS}/landscape-booking-before.png`, fullPage: true });
