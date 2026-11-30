@@ -45,6 +45,8 @@ export interface FieldDef {
   auto?: boolean;
   /** kind "code": A–Z and _ only, no digits (the database CHECK of that table). */
   lettersOnly?: boolean;
+  /** Empty = the dish follows its category (service time / day): said at the field. */
+  followsCategory?: boolean;
   default?: string | number | boolean | null;
   /**
    * kind "int": a year stored in the Common Era (ค.ศ.). A Buddhist Era year (พ.ศ., from BE_YEAR_FROM) may be typed
@@ -136,6 +138,9 @@ export const ENTITIES: Record<CmsEntityName, EntityDef> = {
       { key: "minQuantity", kind: "int", min: 1, max: 999, required: true, default: 1 },
       { key: "maxQuantity", kind: "int", min: 1, max: 999 },
       { key: "imageAssetId", kind: "asset", purpose: "FOOD" },
+      // Its own serving time / day (migration 0066); empty = the category's.
+      { key: "serviceTime", kind: "time", followsCategory: true },
+      { key: "serviceDayOffset", kind: "int", min: 0, max: 1, values: [0, 1], followsCategory: true },
       { key: "status", kind: "enum", values: ["DRAFT", "ACTIVE", "INACTIVE"], required: true, default: "DRAFT" },
       sortOrder,
     ],

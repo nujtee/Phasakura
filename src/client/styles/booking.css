@@ -637,6 +637,12 @@ button.button--secondary {
   color: var(--color-muted);
 }
 
+.food-option__served {
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--color-primary);
+}
+
 .food-option__steppers {
   display: flex;
   flex-wrap: wrap;

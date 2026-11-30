@@ -148,6 +148,7 @@ export class FoodAdminService {
         lines: lines.filter((l) => l.food_order_id === r.id).map((l) => ({
           name: l.option_name_snapshot, quantity: l.quantity, includedQuantity: l.included_quantity,
           adults: l.adults, children: l.children, pricingType: l.pricing_type_snapshot, cancelled: l.status === "CANCELLED",
+          servedDate: l.served_date, servedTime: l.served_time,
         })),
       })),
     };

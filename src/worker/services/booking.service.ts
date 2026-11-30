@@ -1665,6 +1665,8 @@ export class BookingService {
         categoryCode: f.category_code_snapshot,
         name: f.option_name_snapshot,
         serviceDate: f.service_date,
+        servedDate: f.served_date,
+        servedTime: f.served_time,
         pricingType: f.pricing_type_snapshot,
         adults: f.adults,
         children: f.children,

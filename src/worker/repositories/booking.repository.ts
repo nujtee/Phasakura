@@ -1,4 +1,5 @@
 import type { D1DatabaseLike, D1PreparedStatementLike } from "../env.ts";
+import { SERVED, SERVED_LEGACY, type ServedSql } from "./food-served.sql.ts";
 import { withFallback } from "./schema-fallback.ts";
 import { containsPattern } from "./sql-like.ts";
 import { STAY_NAMES_SQL, STAYS_JSON_SQL } from "./stay-sql.ts";
@@ -87,6 +88,9 @@ export interface BookingFoodRow {
   included_quantity: number;
   subtotal_satang: number;
   status: string;
+  /** The day and time the dish is really served (its own setting, else its category's). */
+  served_date: string;
+  served_time: string | null;
 }
 
 export interface AdminBookingListRow {
@@ -231,12 +235,19 @@ export class BookingRepository {
   }
 
   async food(bookingId: string): Promise<BookingFoodRow[]> {
+    // The day / time a dish is really served follows the dish's own setting (migration 0066), else its category's.
+    return withFallback(() => this.foodWith(bookingId, SERVED), () => this.foodWith(bookingId, SERVED_LEGACY));
+  }
+
+  private async foodWith(bookingId: string, served: ServedSql): Promise<BookingFoodRow[]> {
     const { results } = await this.db
       .prepare(
-        `SELECT food_option_id, service_date, option_name_snapshot, category_code_snapshot, pricing_type_snapshot,
-                unit_price_snapshot_satang, adults, children, quantity, included_quantity, subtotal_satang, status
-           FROM booking_food_items WHERE booking_id = ?1
-          ORDER BY service_date, category_code_snapshot, included_quantity DESC, option_name_snapshot`,
+        `SELECT f.food_option_id, f.service_date, f.option_name_snapshot, f.category_code_snapshot, f.pricing_type_snapshot,
+                f.unit_price_snapshot_satang, f.adults, f.children, f.quantity, f.included_quantity, f.subtotal_satang, f.status,
+                ${served.date} AS served_date, ${served.time} AS served_time
+           FROM booking_food_items f JOIN food_options fo ON fo.id = f.food_option_id JOIN food_categories c ON c.id = fo.food_category_id
+          WHERE f.booking_id = ?1
+          ORDER BY f.service_date, f.category_code_snapshot, f.included_quantity DESC, f.option_name_snapshot`,
       )
       .bind(bookingId)
       .all<BookingFoodRow>();

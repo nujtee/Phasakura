@@ -1,3 +1,5 @@
+import { SERVED, SERVED_LEGACY, type ServedSql } from "./food-served.sql.ts";
+import { withFallback } from "./schema-fallback.ts";
 import { STAY_NAMES_SQL } from "./stay-sql.ts";
 import type { D1DatabaseLike, D1PreparedStatementLike } from "../env.ts";
 
@@ -28,6 +30,8 @@ export interface FoodOrderLineRow {
   children: number;
   pricing_type_snapshot: string;
   status: string;
+  served_date: string;
+  served_time: string | null;
 }
 
 /** Kitchen orders (spec §24) and per-day food capacity (spec §22) for the back office. */
@@ -91,15 +95,22 @@ export class FoodAdminRepository {
     return results;
   }
 
+  /** The dishes of these orders, each with the day and time it is really served (migration 0066). */
   async lines(orderIds: string[]): Promise<FoodOrderLineRow[]> {
+    return withFallback(() => this.linesWith(orderIds, SERVED), () => this.linesWith(orderIds, SERVED_LEGACY));
+  }
+
+  private async linesWith(orderIds: string[], served: ServedSql): Promise<FoodOrderLineRow[]> {
     const out: FoodOrderLineRow[] = [];
     for (let i = 0; i < orderIds.length; i += 90) {
       const chunk = orderIds.slice(i, i + 90);
       const { results } = await this.db
         .prepare(
-          `SELECT food_order_id, option_name_snapshot, quantity, included_quantity, adults, children, pricing_type_snapshot, status
-             FROM booking_food_items WHERE food_order_id IN (${chunk.map((_, j) => `?${j + 1}`).join(", ")})
-            ORDER BY option_name_snapshot`,
+          `SELECT f.food_order_id, f.option_name_snapshot, f.quantity, f.included_quantity, f.adults, f.children, f.pricing_type_snapshot, f.status,
+                  ${served.date} AS served_date, ${served.time} AS served_time
+             FROM booking_food_items f JOIN food_options fo ON fo.id = f.food_option_id JOIN food_categories c ON c.id = fo.food_category_id
+            WHERE f.food_order_id IN (${chunk.map((_, j) => `?${j + 1}`).join(", ")})
+            ORDER BY served_date, served_time, f.option_name_snapshot`,
         )
         .bind(...chunk)
         .all<FoodOrderLineRow>();

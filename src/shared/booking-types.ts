@@ -307,6 +307,12 @@ export interface FoodLineDto {
   subtotalSatang: number;
   /** Portions free by a promotion (migration 0055); counted in includedQuantity and left out of subtotalSatang. */
   promoFreeQuantity?: number;
+  /**
+   * The day and time the dish is really served (migration 0066): its own setting, else its category's.
+   * `serviceDate` stays the date the order is kept under. Absent = the same day, no time known.
+   */
+  servedDate?: string;
+  servedTime?: string | null;
 }
 
 export interface QuoteDto {
@@ -557,6 +563,9 @@ export interface FoodOptionDto {
   maxQuantity: number | null;
   /** Dish photo (Phase 12). */
   image: { url: string; srcset: string | null; alt: string; width: number | null; height: number | null } | null;
+  /** The dish's own serving time / day (migration 0066); absent or null = as its category. */
+  serviceTime?: string | null;
+  serviceDayOffset?: 0 | 1 | null;
 }
 
 export interface FoodCategoryDto {

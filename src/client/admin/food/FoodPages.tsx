@@ -351,6 +351,9 @@ export function FoodOrdersPage() {
                       <li key={i} className={l.cancelled ? "adm-muted" : ""}>
                         {l.name} × {l.quantity}
                         {l.includedQuantity > 0 && ` (${format(c.orders.included, { n: l.includedQuantity })})`}
+                        {(l.servedDate !== o.serviceDate || (l.servedTime ?? null) !== (o.serviceTime ?? null)) && (
+                          <strong> · {format(c.orders.servedAt, { when: [l.servedDate !== o.serviceDate ? dayFmt.format(new Date(`${l.servedDate}T00:00:00Z`)) : "", l.servedTime ?? ""].filter(Boolean).join(" ") })}</strong>
+                        )}
                         {l.cancelled && ` — ${c.orders.cancelledLine}`}
                       </li>
                     ))}

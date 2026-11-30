@@ -1,5 +1,6 @@
 import { MAX_MASSAGE_QUANTITY, type FoodCatalogueDto, type FoodOptionDto, type QuoteDto } from "../../shared/booking-types.ts";
 import { formatBaht } from "../../shared/booking-rules.ts";
+import { servedAt } from "../../shared/food-served.ts";
 import { IMAGE_SIZES } from "../../shared/media-types.ts";
 import { ResponsiveImage } from "../content/ResponsiveImage.tsx";
 import { useI18n } from "../i18n/I18nProvider.tsx";
@@ -225,12 +226,19 @@ export function FoodStep({
                   const v = cart[key] ?? { adults: 0, children: 0, quantity: 0 };
                   const headroom = d.remaining === null ? Infinity : d.remaining - usedHere;
                   const free = freeFoodOn(quote?.items, o.id, d.date);
+                  // A dish with its own time / day (e.g. breakfast kept in an evening category) says when it is served.
+                  const own = o.serviceTime != null || o.serviceDayOffset != null;
+                  const at = servedAt(d.date, { time: c.serviceTime, dayOffset: c.serviceDayOffset }, { time: o.serviceTime ?? null, dayOffset: o.serviceDayOffset ?? null });
+                  const served = !own ? null
+                    : at.date !== d.date ? (at.time ? fill(bt.servedOn, { date: dateText(at.date), time: at.time }) : fill(bt.servedOnDate, { date: dateText(at.date) }))
+                      : at.time && at.time !== c.serviceTime ? fill(bt.servedAt, { time: at.time }) : null;
                   return (
                     <div key={o.id} className={`food-option${o.image ? " food-option--image" : ""}`}>
                       {o.image && <ResponsiveImage image={o.image} sizes={IMAGE_SIZES.thumb} className="food-option__img" alt="" />}
                       <div className="food-option__info">
                         <strong>{o.name}{free && <> <span className="promo__badge promo__badge--free">{promo.free}</span></>}</strong>
                         <span className="food-option__price">{free ? <><s>{priceText(o, bt, baht)}</s> · {promo.freeFoodHint}</> : priceText(o, bt, baht)}</span>
+                        {served && <span className="food-option__served">{served}</span>}
                         {o.description && <span className="food-option__desc">{o.description}</span>}
                         {o.allergens && <span className="food-option__desc">⚠ {o.allergens}</span>}
                       </div>

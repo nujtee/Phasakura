@@ -1,6 +1,7 @@
 import type { MoveRequestRow } from "./move-request.repository.ts";
 import { maskEmailHalf, maskPhoneHalf } from "../../shared/booking-types.ts";
 import { netPayment } from "./booking.repository.ts";
+import { SERVED, SERVED_LEGACY, type ServedSql } from "./food-served.sql.ts";
 import { withFallback } from "./schema-fallback.ts";
 import type { D1DatabaseLike, D1PreparedStatementLike } from "../env.ts";
 import type { MsgBooking, MsgFood } from "../line/line-templates.ts";
@@ -602,7 +603,11 @@ export class LineRepository {
     if (!ids.length) return [];
     // The cron sends these: before migration 0025 every booking reads as "no deposit".
     const [list, beds, pets, massages] = await Promise.all([
-      withFallback(() => this.messageBookingsWith(ids, lang, "deposit_satang"), () => this.messageBookingsWith(ids, lang, "NULL")),
+      // A dish's own serving day / time is migration 0066; before it every dish follows its category.
+      withFallback(
+        () => this.messageBookingsWith(ids, lang, "deposit_satang", SERVED),
+        () => withFallback(() => this.messageBookingsWith(ids, lang, "deposit_satang", SERVED_LEGACY), () => this.messageBookingsWith(ids, lang, "NULL", SERVED_LEGACY)),
+      ),
       this.addOnsOf(ids, "booking_extra_beds"),
       this.addOnsOf(ids, "booking_pets"),
       this.massagesOf(ids),
@@ -648,7 +653,7 @@ export class LineRepository {
     }, async () => new Map());
   }
 
-  private async messageBookingsWith(ids: string[], lang: string, deposit: string): Promise<MsgBooking[]> {
+  private async messageBookingsWith(ids: string[], lang: string, deposit: string, served: ServedSql): Promise<MsgBooking[]> {
     const list = JSON.stringify(ids);
     const [b, items, food] = await this.db.batch([
       this.db
@@ -671,12 +676,12 @@ export class LineRepository {
         .bind(list),
       this.db
         .prepare(
-          `SELECT f.booking_id, f.service_date, f.option_name_snapshot, f.quantity, c.service_time, c.sort_order,
+          `SELECT f.booking_id, ${served.date} AS service_date, f.option_name_snapshot, f.quantity, ${served.time} AS service_time, c.sort_order,
                   COALESCE((SELECT name FROM food_category_translations t WHERE t.food_category_id = c.id AND t.language_code = ?2),
                            (SELECT name FROM food_category_translations t WHERE t.food_category_id = c.id AND t.language_code = 'th'), c.code) AS category
-             FROM booking_food_items f JOIN food_options o ON o.id = f.food_option_id JOIN food_categories c ON c.id = o.food_category_id
+             FROM booking_food_items f JOIN food_options fo ON fo.id = f.food_option_id JOIN food_categories c ON c.id = fo.food_category_id
             WHERE f.booking_id IN (SELECT value FROM json_each(?1))
-            ORDER BY f.service_date, c.sort_order, c.code, f.option_name_snapshot`,
+            ORDER BY 2, 5, c.sort_order, c.code, f.option_name_snapshot`,
         )
         .bind(list, lang),
     ]);

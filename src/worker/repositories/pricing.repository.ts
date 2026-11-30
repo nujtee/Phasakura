@@ -1,3 +1,4 @@
+import { DISH_SERVED_COLUMNS_LEGACY_SQL, DISH_SERVED_COLUMNS_SQL } from "./food-served.sql.ts";
 import { withFallback } from "./schema-fallback.ts";
 import type { D1DatabaseLike, D1PreparedStatementLike } from "../env.ts";
 
@@ -64,6 +65,9 @@ export interface FoodOptionRow {
   max_quantity: number | null;
   status: string;
   sort_order: number;
+  /** The dish's own serving time / day (migration 0066); null = as its category. */
+  service_time?: string | null;
+  service_day_offset?: 0 | 1 | null;
   /** Dish photo (Phase 12): ACTIVE public asset only. */
   image_asset_id?: string | null;
   image_key?: string | null;
@@ -351,10 +355,15 @@ export class PricingRepository {
   }
 
   async activeFoodOptions(): Promise<FoodOptionRow[]> {
+    // The dish's own serving time / day arrives with migration 0066; before it every dish follows its category.
+    return withFallback(() => this.activeFoodOptionsWith(DISH_SERVED_COLUMNS_SQL), () => this.activeFoodOptionsWith(DISH_SERVED_COLUMNS_LEGACY_SQL));
+  }
+
+  private async activeFoodOptionsWith(served: string): Promise<FoodOptionRow[]> {
     const { results } = await this.db
       .prepare(
         `SELECT o.id, o.food_category_id, o.code, o.pricing_type, o.price_satang, o.child_pricing, o.child_price_satang,
-                o.persons_per_set, o.min_quantity, o.max_quantity, o.status, o.sort_order,
+                o.persons_per_set, o.min_quantity, o.max_quantity, o.status, o.sort_order, ${served},
                 m.id AS image_asset_id, m.object_key AS image_key, m.width AS image_width, m.height AS image_height
            FROM food_options o JOIN food_categories c ON c.id = o.food_category_id AND c.status = 'ACTIVE'
            LEFT JOIN media_assets m ON m.id = o.image_asset_id AND m.bucket = 'PUBLIC' AND m.status = 'ACTIVE'

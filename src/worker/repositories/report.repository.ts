@@ -1,5 +1,6 @@
 import { withFallback } from "./schema-fallback.ts";
 import type { D1DatabaseLike } from "../env.ts";
+import { SERVED, SERVED_LEGACY, type ServedSql } from "./food-served.sql.ts";
 import { STAY_NAMES_SQL, STAYS_MONEY_JSON_SQL } from "./stay-sql.ts";
 
 /** Statuses that count as a sale (spec §26) and payment states that count as money received. */
@@ -71,6 +72,16 @@ export interface PaymentReportRow {
   verified_at: string | null;
   refunded_day: string | null;
   submitted_day: string;
+}
+
+export interface KitchenLineRow {
+  food_order_id: string;
+  option_name_snapshot: string;
+  quantity: number;
+  included_quantity: number;
+  /** The day and time this dish is served (its own, else its category's). */
+  served_date: string;
+  served_time: string | null;
 }
 
 export interface KitchenRow {
@@ -220,6 +231,10 @@ export class ReportRepository {
     return { settings, nights: results };
   }
 
+  /**
+   * Orders that may have a dish served in [from, to): one day wider on both sides, because a dish with its own day
+   * (migration 0066) is served a day away from the date its order is kept under. `kitchenLines` says which dishes.
+   */
   async kitchenOrders(from: string, toExclusive: string): Promise<KitchenRow[]> {
     const { results } = await this.db
       .prepare(
@@ -227,7 +242,7 @@ export class ReportRepository {
                 o.status, o.kitchen_note, b.booking_code, b.booking_status, b.payment_status, b.customer_name, b.adults, b.children,
                 ${STAY_NAMES_SQL} AS item_name
            FROM food_orders o JOIN bookings b ON b.id = o.booking_id JOIN food_categories c ON c.id = o.food_category_id
-          WHERE o.status <> 'CANCELLED' AND o.service_date >= ?1 AND o.service_date < ?2
+          WHERE o.status <> 'CANCELLED' AND o.service_date >= date(?1, '-1 days') AND o.service_date < date(?2, '+1 days')
           ORDER BY o.service_date, c.sort_order, c.code, b.booking_code`,
       )
       .bind(from, toExclusive)
@@ -235,16 +250,25 @@ export class ReportRepository {
     return results;
   }
 
-  async kitchenLines(from: string, toExclusive: string) {
+  /** The dishes really served in [from, to), each with the day and time it is served. */
+  async kitchenLines(from: string, toExclusive: string): Promise<KitchenLineRow[]> {
+    return withFallback(() => this.kitchenLinesWith(from, toExclusive, SERVED), () => this.kitchenLinesWith(from, toExclusive, SERVED_LEGACY));
+  }
+
+  private async kitchenLinesWith(from: string, toExclusive: string, served: ServedSql): Promise<KitchenLineRow[]> {
     const { results } = await this.db
       .prepare(
-        `SELECT f.food_order_id, f.option_name_snapshot, f.quantity, f.included_quantity
+        `SELECT f.food_order_id, f.option_name_snapshot, f.quantity, f.included_quantity,
+                ${served.date} AS served_date, ${served.time} AS served_time
            FROM booking_food_items f JOIN food_orders o ON o.id = f.food_order_id
-          WHERE f.status = 'ACTIVE' AND o.status <> 'CANCELLED' AND o.service_date >= ?1 AND o.service_date < ?2
-          ORDER BY f.option_name_snapshot`,
+           JOIN food_categories c ON c.id = o.food_category_id JOIN food_options fo ON fo.id = f.food_option_id
+          WHERE f.status = 'ACTIVE' AND o.status <> 'CANCELLED'
+            AND o.service_date >= date(?1, '-1 days') AND o.service_date < date(?2, '+1 days')
+            AND ${served.date} >= ?1 AND ${served.date} < ?2
+          ORDER BY served_date, served_time, f.option_name_snapshot`,
       )
       .bind(from, toExclusive)
-      .all<{ food_order_id: string; option_name_snapshot: string; quantity: number; included_quantity: number }>();
+      .all<KitchenLineRow>();
     return results;
   }
 

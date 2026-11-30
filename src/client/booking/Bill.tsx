@@ -83,7 +83,7 @@ export function BillDocument({ booking: b, lang, siteName, logoUrl, phone, onClo
       name: c.diffSatang > 0 ? `${bt.move.fee} + ${bt.move.diff}` : bt.move.fee, qty: date(c.toCheckIn), amount: baht(c.feeSatang + c.diffSatang),
     })),
     ...b.includedMeals.map((x) => ({ name: x.name, qty: `${x.personsPerNight} × ${fillText(m.nights, { n: x.nights })}`, amount: bt.included })),
-    ...extra.map((f) => ({ name: `${f.name} · ${date(f.serviceDate)}`, qty: String(f.quantity), amount: f.subtotalSatang === 0 ? bt.free : baht(f.subtotalSatang) })),
+    ...extra.map((f) => ({ name: `${f.name} · ${date(f.servedDate ?? f.serviceDate)}${f.servedTime ? ` ${f.servedTime}` : ""}`, qty: String(f.quantity), amount: f.subtotalSatang === 0 ? bt.free : baht(f.subtotalSatang) })),
     ...(b.massages ?? []).map((l) => ({
       name: `${bt.massageTitle} · ${l.name}`, qty: `${fillText(bt.massageMinutes, { n: l.minutes })} × ${l.quantity}`,
       amount: l.subtotalSatang === 0 ? bt.free : baht(l.subtotalSatang),

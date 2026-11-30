@@ -490,6 +490,13 @@ await check("promotions: staff add a discount, free extra bed and free dinner to
   if (SHOTS) await pa.screenshot({ path: `${SHOTS}/promo-admin-list.png`, fullPage: true });
 
   await req.put(`${BASE}/api/admin/extra-beds`, { headers: H, data: { enabled: true, pricePerNightSatang: 30000, maxPerUnit: 2, offUnitIds: [] } });
+  // A dish with its own serving time and day (migration 0066): breakfast kept in the Dinner category.
+  const soupRes = await req.post(`${BASE}/api/admin/cms/foodOption`, { headers: H, data: {
+    foodCategoryId: "dev_food_dinner", pricingType: "PER_PERSON", priceSatang: 12000, childPricing: "FULL", minQuantity: 1, status: "ACTIVE",
+    serviceTime: "07:30", serviceDayOffset: 1, sortOrder: 9, translations: { th: { name: "ข้าวต้มไก่" } },
+  } });
+  assert(soupRes.status() === 201, `dish with its own time: ${soupRes.status()} ${await soupRes.text()}`);
+  const soupId = (await soupRes.json()).data.id;
   await pg.goto(`${BASE}/th/booking?checkIn=${ci}&checkOut=${co}&adults=2&children=0`);
   await pg.locator("form.stay-search button[type=submit]").click();
   const card = pg.locator(".unit-pick", { has: pg.getByRole("heading", { name: /House 01/ }) });
@@ -514,7 +521,15 @@ await check("promotions: staff add a discount, free extra bed and free dinner to
   await summary.getByText("ประหยัดจากโปรโมชั่น").waitFor();
   const overflow = await pg.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   assert(overflow <= 1, `horizontal scroll ${overflow}px`);
+  // The dish says when it is served (the morning after, 07:30), and so does the summary once chosen.
+  const soup = pg.locator(".food-option", { hasText: "ข้าวต้มไก่" }).first();
+  await soup.locator(".food-option__served").getByText(/^เสิร์ฟ .+ เวลา 07:30$/).waitFor();
+  assert((await dinner.locator(".food-option__served").count()) === 0, "a dish without its own time says nothing extra");
+  await soup.getByRole("group", { name: /ข้าวต้มไก่ · ผู้ใหญ่/ }).getByRole("button", { name: /^เพิ่ม / }).click();
+  await summary.getByText(/ข้าวต้มไก่ · .+ 07:30 × 1/).waitFor();
   if (SHOTS) await pg.screenshot({ path: `${SHOTS}/promo-food-step.png`, fullPage: true });
+  if (SHOTS) await soup.screenshot({ path: `${SHOTS}/dish-own-time.png` });
+  await req.delete(`${BASE}/api/admin/cms/foodOption/${soupId}`, { headers: H });
 
   // The house page lists the promotion with its dates.
   // A fresh visit (no dates searched on the booking page in this tab): the house page has its own date check.

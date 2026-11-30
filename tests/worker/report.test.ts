@@ -208,6 +208,31 @@ describe("booking, accommodation, camping, food and payment reports", () => {
 });
 
 describe("kitchen report", () => {
+  it("a dish with its own time and day (migration 0066) is counted when it is really served", async () => {
+    const h = new Harness({ seed: true });
+    const fin = await staff(h, ["payments.verify"]);
+    // A breakfast dish kept in the Dinner category (18:30, same day): served 07:30 the morning after.
+    h.db.run("INSERT INTO food_options (id, food_category_id, code, pricing_type, price_satang, child_pricing, status, sort_order, service_time, service_day_offset) VALUES ('rice_soup', 'dev_food_dinner', 'RICE_SOUP', 'PER_PERSON', 12000, 'FULL', 'ACTIVE', 9, '07:30', 1)");
+    h.db.run("INSERT INTO food_option_translations (food_option_id, language_code, name) VALUES ('rice_soup', 'th', 'ข้าวต้มไก่')");
+    const b = await book(h, { checkIn: "2027-01-12", checkOut: "2027-01-13", stay: { kind: "UNIT", unitId: "dev_house_02" }, food: [
+      { optionId: "dev_food_dinner_a", serviceDate: "2027-01-12", adults: 2 }, { optionId: "rice_soup", serviceDate: "2027-01-12", adults: 2 },
+    ] });
+    await pay(h, fin, b);
+    const kitchen = await staff(h, ["kitchen.view"]);
+    const rows = async (query: string) => table((await report(h, kitchen, "kitchen", query)).data, "production").rows.map((r) => [r.date, r.serviceTime, r.dish, r.portions]);
+
+    assert.deepEqual(await rows("from=2027-01-12&to=2027-01-12"), [["2027-01-12", "18:30", "อาหารเย็น A", 2]], "the night: dinner only");
+    assert.deepEqual(await rows("from=2027-01-13&to=2027-01-13"), [["2027-01-13", "07:30", "ข้าวต้มไก่", 2]], "the morning after: the rice soup");
+    assert.deepEqual(await rows("from=2027-01-12&to=2027-01-13"), [["2027-01-12", "18:30", "อาหารเย็น A", 2], ["2027-01-13", "07:30", "ข้าวต้มไก่", 2]]);
+    const orders = table((await report(h, kitchen, "kitchen", "from=2027-01-12&to=2027-01-13")).data, "orders").rows;
+    assert.deepEqual(orders.map((r) => [r.date, r.dishes]), [["2027-01-12", "อาหารเย็น A ×2"], ["2027-01-13", "ข้าวต้มไก่ ×2 (07:30)"]], "one order, two days served");
+
+    // The setting is read live: taking it away puts the dish back with its category, without touching the booking.
+    h.db.run("UPDATE food_options SET service_time = NULL, service_day_offset = NULL WHERE id = 'rice_soup'");
+    assert.deepEqual(await rows("from=2027-01-13&to=2027-01-13"), []);
+    assert.equal((await rows("from=2027-01-12&to=2027-01-12")).length, 2);
+  });
+
   it("needs only kitchen.view, shows unpaid bookings separately, no money", async () => {
     const h = new Harness({ seed: true });
     const fin = await staff(h, ["payments.verify"]);

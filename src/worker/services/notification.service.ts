@@ -447,8 +447,8 @@ class RenderContext {
     for (const l of lines) {
       const o = byOrder.get(l.food_order_id);
       if (!o) continue;
-      const key = `${o.category_id}|${l.option_name_snapshot}`;
-      const d = dishes.get(key) ?? { category: catName.get(o.category_id) ?? o.category_code, time: o.service_time, dish: l.option_name_snapshot, confirmed: 0, pending: 0 };
+      const key = `${o.category_id}|${l.served_time ?? ""}|${l.option_name_snapshot}`;
+      const d = dishes.get(key) ?? { category: catName.get(o.category_id) ?? o.category_code, time: l.served_time, dish: l.option_name_snapshot, confirmed: 0, pending: 0 };
       if (SOLD.has(o.booking_status)) d.confirmed += l.quantity;
       else d.pending += l.quantity;
       dishes.set(key, d);
