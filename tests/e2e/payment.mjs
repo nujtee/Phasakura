@@ -198,7 +198,8 @@ await check("slip review (Manual): banner, decline with a reason + cancel the bo
   const mail = (await emails()).find((m) => m.to[0] === "somchai@example.test" && /ถูกยกเลิก/.test(m.subject));
   assert(mail && mail.text.includes("ไม่พบยอดเงินเข้าบัญชี กรุณาติดต่อเรา"), JSON.stringify(mail));
   await pg.goto(`${BASE}/th/booking/lookup?code=${A}`);
-  assert((await pg.locator("#lk-code").inputValue()) === A, "code from the link");
+  // The page fills the code in just after it appears: wait for it (reading at once failed now and then on CI).
+  await pg.waitForFunction((code) => document.querySelector("#lk-code")?.value === code, A).catch(() => { throw new Error("code from the link"); });
   await pg.locator("#lk-phone").fill("0861234567");
   await pg.locator("form button[type=submit]").click();
   await pg.getByText("การจองนี้ถูกยกเลิก — ไม่พบยอดเงินเข้าบัญชี กรุณาติดต่อเรา").waitFor();
