@@ -74,6 +74,14 @@
       "d1": { "name": "twoseasonscamp-db", "id": "ce4e70cc-1af2-4116-b90f-5c8931a8bc49" },
       "rateLimitBase": 9000,
       "wave": 1
+    },
+    {
+      "slug": "doiinthanonwaterfallgarden",
+      "name": "doiinthanonwaterfallgarden",
+      "domain": "doiinthanonwaterfallgarden.com",
+      "d1": { "name": "doiinthanonwaterfallgarden-db", "id": "cc7e8c2e-695a-44d5-8520-96036fcaf954" },
+      "rateLimitBase": 10000,
+      "wave": 1
     }
   ]
 }
