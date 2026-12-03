@@ -347,7 +347,8 @@ export function FoodOrdersPage() {
                     {o.itemName && <span className="adm-muted">{o.itemName}</span>}
                   </div>
                   <ul className="adm-small">
-                    {o.lines.map((l, i) => (
+                    {/* A cancelled dish is shown only when the cancelled orders are asked for. */}
+                    {o.lines.filter((l) => !l.cancelled || status === "CANCELLED").map((l, i) => (
                       <li key={i} className={l.cancelled ? "adm-muted" : ""}>
                         {l.name} × {l.quantity}
                         {l.includedQuantity > 0 && ` (${format(c.orders.included, { n: l.includedQuantity })})`}

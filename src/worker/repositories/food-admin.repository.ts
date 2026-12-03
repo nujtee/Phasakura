@@ -76,6 +76,7 @@ export class FoodAdminRepository {
       .bind(categoryId, date, max, now);
   }
 
+  /** Orders of the range. Without a status the cancelled ones are left out: they are shown only when asked for. */
   async orders(f: { from: string; to: string; categoryId: string | null; status: string | null }, limit: number) {
     const { results } = await this.db
       .prepare(
@@ -87,7 +88,7 @@ export class FoodAdminRepository {
            JOIN bookings b ON b.id = o.booking_id
            JOIN food_categories c ON c.id = o.food_category_id
           WHERE o.service_date >= ?1 AND o.service_date < ?2
-            AND (?3 IS NULL OR o.food_category_id = ?3) AND (?4 IS NULL OR o.status = ?4)
+            AND (?3 IS NULL OR o.food_category_id = ?3) AND ((?4 IS NULL AND o.status <> 'CANCELLED') OR o.status = ?4)
           ORDER BY o.service_date, c.sort_order, c.code, b.booking_code LIMIT ?5`,
       )
       .bind(f.from, f.to, f.categoryId, f.status, limit)
