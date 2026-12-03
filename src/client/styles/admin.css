@@ -1883,21 +1883,31 @@
 
 .adm-trend__col {
   display: grid;
-  grid-template-rows: 1fr auto auto;
+  grid-template-rows: 1fr auto;
   height: 100%;
   min-width: 0;
   text-align: center;
 }
 
+.adm-trend__plot {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  min-height: 0;
+}
+
 .adm-trend__bar {
-  align-self: end;
+  flex: none;
   min-height: 2px;
   background: var(--color-primary);
   border-radius: 4px 4px 0 0;
 }
 
 .adm-trend__n {
-  font-size: 0.75rem;
+  flex: none;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  line-height: 1.25rem;
   font-variant-numeric: tabular-nums;
 }
 

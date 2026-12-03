@@ -80,6 +80,15 @@ await check("dashboard KPIs, revenue and arrivals", async () => {
   await pa.getByText("Revenue (paid bookings, by check-in date)").waitFor();
   const tents = pa.locator(".adm-kpi", { hasText: "Tents booked tonight" }).locator(".adm-kpi__value");
   if ((await tents.textContent()) !== "3") throw new Error("tents");
+  // 14-day chart: every count is written above its bar (not under it), also for a day with no booking.
+  const cols = await pa.locator(".adm-trend__col").evaluateAll((els) => els.map((el) => {
+    const n = el.querySelector(".adm-trend__n").getBoundingClientRect();
+    const bar = el.querySelector(".adm-trend__bar").getBoundingClientRect();
+    const box = el.getBoundingClientRect();
+    return { above: n.bottom <= bar.top + 1, inside: n.top >= box.top - 1, text: el.querySelector(".adm-trend__n").textContent };
+  }));
+  if (cols.length !== 14 || cols.some((c) => !c.above || !c.inside)) throw new Error(`chart numbers above the bars: ${JSON.stringify(cols)}`);
+  await pa.locator(".adm-trend").screenshot({ path: `${SHOTS}/g-admin-dashboard-trend.png` });
   await pa.screenshot({ path: `${SHOTS}/g-admin-dashboard.png`, fullPage: true });
 });
 
