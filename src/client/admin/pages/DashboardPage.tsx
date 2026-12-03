@@ -293,9 +293,12 @@ function Trend({ data, label, baht, bookings }: {
     <div className="adm-trend" role="table">
       {data.map((d) => (
         <div key={d.date} className="adm-trend__col" role="row" title={`${label(d.date)} · ${bookings(d.bookings)} · ${baht(d.revenueSatang)}`}>
-          <span className="adm-trend__bar" role="cell" aria-label={`${label(d.date)}: ${bookings(d.bookings)}, ${baht(d.revenueSatang)}`}
-            style={{ height: `${Math.round((d.bookings / max) * 100)}%` }} />
-          <span className="adm-trend__n" aria-hidden="true">{d.bookings}</span>
+          {/* The count sits on top of its bar; the bar's height leaves room for it. */}
+          <span className="adm-trend__plot">
+            <span className="adm-trend__n" aria-hidden="true">{d.bookings}</span>
+            <span className="adm-trend__bar" role="cell" aria-label={`${label(d.date)}: ${bookings(d.bookings)}, ${baht(d.revenueSatang)}`}
+              style={{ height: `calc((100% - 1.25rem) * ${(d.bookings / max).toFixed(3)})` }} />
+          </span>
           <span className="adm-trend__label" aria-hidden="true">{label(d.date)}</span>
         </div>
       ))}
