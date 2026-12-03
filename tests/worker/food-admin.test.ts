@@ -171,7 +171,10 @@ describe("kitchen orders (spec §24)", () => {
     await h.api("PATCH", `/api/admin/food-orders/${order.id}`, { token: admin, body: { status: "READY", expectedStatus: "PENDING" } });
     const cancel = await h.api("POST", `/api/admin/bookings/${b.bookingCode}/cancel`, { token: admin, body: { reason: "guest asked" } });
     assert.equal(cancel.status, 200, JSON.stringify(cancel.body));
-    assert.equal((await orders(h, admin)).data.orders[0]!.status, "CANCELLED");
+    // A cancelled order leaves the list; it is shown only when the cancelled ones are asked for.
+    assert.deepEqual((await orders(h, admin)).data.orders, []);
+    const asked = await orders(h, admin, "from=2027-01-12&to=2027-01-13&status=CANCELLED");
+    assert.deepEqual(asked.data.orders.map((o) => o.status), ["CANCELLED"]);
   });
 });
 
