@@ -4,7 +4,8 @@ import type { LocaleCode } from "./i18n/locales.ts";
  * E-mail notifications, sent from the shop's Zoho Mail mailbox (Cloudflare Secrets ZOHO_CLIENT_ID,
  * ZOHO_CLIENT_SECRET, ZOHO_REFRESH_TOKEN) or through Resend (RESEND_API_KEY).
  */
-export type EmailProviderName = "ZOHO" | "RESEND";
+export const EMAIL_PROVIDERS = ["ZOHO", "RESEND"] as const;
+export type EmailProviderName = (typeof EMAIL_PROVIDERS)[number];
 
 export const EMAIL_TYPES = [
   "NEW_BOOKING", // staff: a guest booked
@@ -41,12 +42,18 @@ export interface EmailSettingsDto {
   replyTo: string | null;
   /** Provider secrets present? Their values are never returned. */
   providerConfigured: boolean;
-  /** Which provider sends (Zoho Mail when its secrets are set, else Resend); null = none. */
+  /** Which provider sends: the chosen one, or (no choice) Zoho Mail when its secrets are set, else Resend; null = none. */
   provider: EmailProviderName | null;
+  /** The provider chosen in Admin (migration 0067); null = automatic. */
+  providerChoice: EmailProviderName | null;
+  /** Providers whose Cloudflare Secrets are set. */
+  available: EmailProviderName[];
   updatedAt: string;
 }
 
 export interface EmailSettingsInput {
+  /** null = automatic. */
+  provider?: EmailProviderName | null;
   enabled: boolean;
   guestEnabled: boolean;
   fromName: string | null;

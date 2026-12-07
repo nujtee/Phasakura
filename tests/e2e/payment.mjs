@@ -73,7 +73,14 @@ await check("receiving accounts page says PayPal is set up in Payment settings, 
 await check("e-mail page: Zoho Mail connected; sender + staff address; test e-mail goes out from the Zoho mailbox", async () => {
   await pa.goto(`${BASE}/en/admin/settings-email`);
   await pa.getByRole("heading", { name: "E-mail notifications", exact: true }).waitFor();
-  await pa.getByText("✓ Zoho Mail").waitFor();
+  // Which service sends: automatic (now Zoho Mail), Zoho Mail set up, Resend not set up (no key) and not selectable.
+  const auto = pa.locator(".email-provider", { hasText: "Automatic" });
+  await auto.getByText("now Zoho Mail").waitFor();
+  assert(await auto.getByRole("radio").isChecked(), "automatic by default");
+  await pa.locator(".email-provider", { hasText: "Zoho Mail" }).filter({ hasNotText: "Automatic" }).getByText("✓ Set up").waitFor();
+  const resend = pa.locator(".email-provider", { hasText: "Resend" });
+  assert(await resend.getByRole("radio").isDisabled(), "Resend without a key cannot be chosen");
+  await resend.getByText("RESEND_API_KEY").waitFor();
   assert(!(await pa.getByLabel("Sender name").count()), "Zoho uses the mailbox's own name");
   await pa.getByLabel("Send e-mail notifications").check();
   await pa.getByLabel("Sender address").fill("booking@phasakura.test");

@@ -1,12 +1,14 @@
 import { BOOKING_CODE_PATTERN } from "../../shared/booking-types.ts";
 import {
-  EMAIL_STATUSES, EMAIL_TYPES, type EmailLogDto, type EmailRecipientDto, type EmailSettingsDto, type EmailStatus, type EmailType,
+  EMAIL_PROVIDERS, EMAIL_STATUSES, EMAIL_TYPES, type EmailLogDto, type EmailProviderName, type EmailRecipientDto, type EmailSettingsDto,
+  type EmailStatus, type EmailType,
 } from "../../shared/email-types.ts";
 import { getLocale, LOCALE_CODES, parseLocale, type Locale, type LocaleCode } from "../../shared/i18n/locales.ts";
 import { bookingLookupPath } from "../../shared/routes.ts";
 import type { D1DatabaseLike, D1PreparedStatementLike } from "../env.ts";
 import { ConflictError, NotFoundError, TooManyRequestsError } from "../http/errors.ts";
 import { emailTexts, fillText, renderEmail, type RenderedEmail } from "../email/email-templates.ts";
+import { pickEmailSender, type EmailProviders } from "../email/provider.ts";
 import type { EmailSender } from "../email/sender.ts";
 import {
   guestCancelledText, guestConfirmedText, guestPaymentRejectedText, LineFormatter, balanceReceivedText, guestBalanceRejectedText, stillDue, moveText, newBookingText, staysAddedText, paymentConfirmedText, paymentReviewText,
@@ -111,8 +113,8 @@ type Rendered = RenderedEmail | { skip: string };
 type Outcome = "sent" | "retried" | "failed" | "cancelled";
 
 export interface EmailConfig {
-  /** Zoho Mail or Resend (from Cloudflare Secrets); null = no provider, e-mail cannot be switched on. */
-  sender: EmailSender | null;
+  /** Zoho Mail and Resend (from Cloudflare Secrets); null = not set up. Which one sends is chosen in Admin. */
+  senders: EmailProviders;
   /** https origin for links in messages (APP_BASE_URL); no buttons without it. */
   linkBase: string | null;
   siteInfo: (lang: string) => Promise<SiteInfo>;
@@ -136,12 +138,17 @@ export class EmailService {
     private readonly credits: CreditRepository | null = null,
   ) {}
 
-  private get client(): EmailSender | null {
-    return this.config.sender;
+  /** The provider that sends with these settings (the chosen one, else automatic). */
+  private client(s: EmailSettingsRow | null): EmailSender | null {
+    return pickEmailSender(this.config.senders, providerChoice(s));
+  }
+
+  private get available(): EmailProviderName[] {
+    return EMAIL_PROVIDERS.filter((p) => this.config.senders[p] !== null);
   }
 
   get providerConfigured(): boolean {
-    return this.client !== null;
+    return this.available.length > 0;
   }
 
   // ================================================================ settings
@@ -149,7 +156,8 @@ export class EmailService {
   private dto(s: EmailSettingsRow | null): EmailSettingsDto {
     return {
       enabled: s?.enabled === 1, guestEnabled: s ? s.guest_enabled === 1 : true, fromName: s?.from_name ?? null, fromEmail: s?.from_email ?? null,
-      replyTo: s?.reply_to ?? null, providerConfigured: this.providerConfigured, provider: this.client?.provider ?? null, updatedAt: s?.updated_at ?? "",
+      replyTo: s?.reply_to ?? null, providerConfigured: this.providerConfigured, provider: this.client(s)?.provider ?? null,
+      providerChoice: providerChoice(s), available: this.available, updatedAt: s?.updated_at ?? "",
     };
   }
 
@@ -160,7 +168,13 @@ export class EmailService {
 
   async saveSettings(actor: AuthContext, body: Record<string, unknown>, meta: RequestMeta): Promise<EmailSettingsDto> {
     await this.authz.requirePermission(actor, "settings.line", meta);
-    const v = new Validator(body).allowOnly(["enabled", "guestEnabled", "fromName", "fromEmail", "replyTo"]);
+    const v = new Validator(body).allowOnly(["provider", "enabled", "guestEnabled", "fromName", "fromEmail", "replyTo"]);
+    const before = await this.repo.settings();
+    // Not sent = keep the current choice; null / "" = automatic.
+    const provider = "provider" in body
+      ? ((v.oneOf("provider", EMAIL_PROVIDERS) || null) as EmailProviderName | null)
+      : providerChoice(before);
+    if (provider && !this.config.senders[provider]) v.errors.provider = "EMAIL_KEY_MISSING";
     const enabled = v.boolean("enabled", false);
     const guestEnabled = v.boolean("guestEnabled", true);
     const fromName = v.string("fromName", { max: 80 }) || null;
@@ -169,12 +183,15 @@ export class EmailService {
     if (enabled && !this.providerConfigured) v.errors.enabled = "EMAIL_KEY_MISSING";
     else if (enabled && !fromEmail) v.errors.fromEmail = "REQUIRED";
     v.assertValid();
-    const before = await this.repo.settings();
-    const input = { enabled, guestEnabled, fromName, fromEmail, replyTo };
+    const input = { provider, enabled, guestEnabled, fromName, fromEmail, replyTo };
     await this.db.batch([
-      this.repo.saveSettingsStatement(input, actor.userId, iso(this.clock())),
+      // Before migration 0067 the row has no provider column: the choice is not kept, the rest is.
+      this.repo.saveSettingsStatement(input, actor.userId, iso(this.clock()), !before || "provider" in before),
       this.log.auditStatement(actor.userId, "UPDATE_EMAIL_SETTINGS", "settings", "email_settings",
-        before ? { enabled: before.enabled === 1, guestEnabled: before.guest_enabled === 1, fromName: before.from_name, fromEmail: before.from_email, replyTo: before.reply_to } : null,
+        before ? {
+          provider: providerChoice(before), enabled: before.enabled === 1, guestEnabled: before.guest_enabled === 1,
+          fromName: before.from_name, fromEmail: before.from_email, replyTo: before.reply_to,
+        } : null,
         input, meta),
     ]);
     return this.dto(await this.repo.settings());
@@ -244,8 +261,8 @@ export class EmailService {
     await this.authz.requirePermission(actor, "settings.line", meta);
     const r = await this.repo.recipient(id);
     if (!r || r.deleted_at) throw new NotFoundError("Recipient not found", "EMAIL_RECIPIENT_NOT_FOUND");
-    if (!this.client) throw new ConflictError("No e-mail provider is set up (Zoho Mail or Resend secrets)", "EMAIL_KEY_MISSING");
     const s = await this.repo.settings();
+    if (!this.client(s)) throw new ConflictError("No e-mail provider is set up (Zoho Mail or Resend secrets)", "EMAIL_KEY_MISSING");
     if (!s?.from_email) throw new ConflictError("Set the sender address first", "EMAIL_SENDER_MISSING");
     const now = this.clock();
     if ((await this.repo.testsSince(id, iso(addMs(now, -60 * 60_000)))) >= TESTS_PER_HOUR) throw new TooManyRequestsError(15 * 60);
@@ -335,8 +352,9 @@ export class EmailService {
     const rendered = await this.render(row, target.lang, site, target.name);
     if ("skip" in rendered) return end("CANCELLED", rendered.skip);
 
-    if (!this.client) return this.retryOrFail(row, row.attempts + 1, "EMAIL_KEY_MISSING", null, at);
-    const result = await this.client.send({
+    const client = this.client(settings);
+    if (!client) return this.retryOrFail(row, row.attempts + 1, "EMAIL_KEY_MISSING", null, at);
+    const result = await client.send({
       fromEmail: settings.from_email,
       fromName: settings.from_name ?? site.name,
       to: target.to,
@@ -558,4 +576,10 @@ export class EmailService {
         return { skip: "UNKNOWN_TYPE" };
     }
   }
+}
+
+/** The provider chosen in Admin (migration 0067); null = automatic. */
+function providerChoice(s: EmailSettingsRow | null): EmailProviderName | null {
+  const p = s?.provider;
+  return p === "ZOHO" || p === "RESEND" ? p : null;
 }
