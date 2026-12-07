@@ -77,7 +77,7 @@ import { EmailRepository } from "./repositories/email.repository.ts";
 import { EmailOutbox, EmailService } from "./services/email.service.ts";
 import { createPaypalApi, paypalEnvironment, type FetchLike as PaypalFetch } from "./paypal/paypal-api.ts";
 import { PaypalService } from "./services/paypal.service.ts";
-import { createEmailSender } from "./email/provider.ts";
+import { createEmailSenders, pickEmailSender } from "./email/provider.ts";
 import type { FetchLike as EmailFetch } from "./email/sender.ts";
 import { CreditRepository } from "./repositories/credit.repository.ts";
 import { CreditService } from "./services/credit.service.ts";
@@ -242,13 +242,14 @@ export function createServices(env: Env, options: ServiceOptions): Services {
   const creditRepo = new CreditRepository(db);
   const verifier = options.slipVerifier !== undefined ? options.slipVerifier : createSlipVerifier(env);
   const emailRepoForCredits = new EmailRepository(db);
-  const emailSender = createEmailSender(env, options.emailFetch);
+  const emailSenders = createEmailSenders(env, options.emailFetch);
   const credits = new CreditService(db, creditRepo, mediaRepo, env.MEDIA_PRIVATE, verifier, authorization, log, clock, {
     mediaBaseUrl: env.PUBLIC_MEDIA_BASE_URL,
     timezone: () => inventory.siteTimezone(),
     emailReady: async () => {
       const s = await emailRepoForCredits.settings().catch(() => null);
-      return emailSender !== null && s?.enabled === 1 && !!s.from_email;
+      const choice = s?.provider === "ZOHO" || s?.provider === "RESEND" ? s.provider : null;
+      return pickEmailSender(emailSenders, choice) !== null && s?.enabled === 1 && !!s.from_email;
     },
     lineReady: async () => {
       const s = await new LineRepository(db).settings().catch(() => null);
@@ -328,7 +329,7 @@ export function createServices(env: Env, options: ServiceOptions): Services {
       siteName: async (lang) => (await publicSite(lang)).siteName,
     }),
     email: new EmailService(db, emailRepo, lineRepo, authorization, log, clock, {
-      sender: emailSender, linkBase: configuredBaseUrl(env), siteInfo,
+      senders: emailSenders, linkBase: configuredBaseUrl(env), siteInfo,
     }, creditRepo),
     credits,
     otaBookings: new OtaBookingService(db, new OtaBookingRepository(db), channelRepo, bookingRepo, new Outbox(lineRepo), authorization, log, clock,

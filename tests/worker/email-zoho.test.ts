@@ -4,7 +4,7 @@ import type { PublicBookingDto, QuoteDto } from "../../src/shared/booking-types.
 import type { EmailLogDto, EmailRecipientDto, EmailSettingsDto } from "../../src/shared/email-types.ts";
 import { emailReason } from "../../src/client/admin/settings/EmailPage.tsx";
 import { getNotifyMessages } from "../../src/shared/i18n/admin-notify-messages.ts";
-import { createEmailSender, zohoConfigured } from "../../src/worker/email/provider.ts";
+import { createEmailSender, createEmailSenders, pickEmailSender, zohoConfigured } from "../../src/worker/email/provider.ts";
 import type { OutgoingEmail } from "../../src/worker/email/sender.ts";
 import { resetZohoCache, ZohoMailClient, zohoRegion } from "../../src/worker/email/zoho.ts";
 import { jsonResponse } from "../helpers/fake-http.ts";
@@ -91,6 +91,59 @@ describe("e-mail through Zoho Mail", () => {
     assert.equal(s.data.provider, "ZOHO");
     assert.equal((await test()).data.status, "SENT");
     assert.equal(h.resend.requests.length, 0);
+    assert.equal(h.zoho.sent.length, 1);
+  });
+
+  it("the admin chooses Resend or Zoho Mail when both are set up; a choice whose secrets are missing is refused", async () => {
+    const { h, test } = await setup();
+    h.emailKey();
+    const owner = await root(h);
+    const put = (body: Record<string, unknown>) => h.api<EmailSettingsDto>("PUT", "/api/admin/email/settings", {
+      token: owner, body: { enabled: true, fromEmail: "booking@phasakura.test", ...body },
+    });
+
+    const auto = await h.api<EmailSettingsDto>("GET", "/api/admin/email/settings", { token: owner });
+    assert.deepEqual([auto.data.providerChoice, auto.data.provider, auto.data.available], [null, "ZOHO", ["ZOHO", "RESEND"]]);
+
+    const resend = await put({ provider: "RESEND" });
+    assert.equal(resend.status, 200, JSON.stringify(resend.body));
+    assert.deepEqual([resend.data.providerChoice, resend.data.provider], ["RESEND", "RESEND"]);
+    assert.equal((await test()).data.status, "SENT");
+    assert.deepEqual([h.resend.requests.length, h.zoho.sent.length], [1, 0], "the test went through Resend");
+    assert.equal((await put({})).data.providerChoice, "RESEND", "a save without the field keeps the choice");
+
+    assert.equal((await put({ provider: "ZOHO" })).data.provider, "ZOHO");
+    assert.equal((await test()).data.status, "SENT");
+    assert.deepEqual([h.resend.requests.length, h.zoho.sent.length], [1, 1], "back to Zoho Mail");
+    assert.equal((await put({ provider: null })).data.providerChoice, null, "automatic again");
+
+    // Resend chosen, then its key is removed: nothing is sent through Zoho instead (another sender domain).
+    await put({ provider: "RESEND" });
+    h.emailKey(null);
+    const gone = await h.api<EmailSettingsDto>("GET", "/api/admin/email/settings", { token: owner });
+    assert.deepEqual([gone.data.providerChoice, gone.data.provider, gone.data.available], ["RESEND", null, ["ZOHO"]]);
+    assert.equal((await test()).error?.code, "EMAIL_KEY_MISSING");
+    assert.equal(h.zoho.sent.length, 1);
+    const refused = await put({ provider: "RESEND" });
+    assert.equal(refused.status, 422);
+    assert.equal(refused.error?.details?.provider, "EMAIL_KEY_MISSING");
+    assert.equal((await put({ provider: "BREVO" })).status, 422);
+
+    const audit = h.db.get<{ new_value: string }>("SELECT new_value FROM audit_logs WHERE action = 'UPDATE_EMAIL_SETTINGS' ORDER BY created_at DESC LIMIT 1")!;
+    assert.match(audit.new_value, /"provider":/);
+  });
+
+  it("before migration 0067: automatic as before, and the settings still save", async () => {
+    const { h, test } = await setup();
+    h.emailKey();
+    h.db.run("ALTER TABLE email_settings DROP COLUMN provider");
+    const owner = await root(h);
+    const s = await h.api<EmailSettingsDto>("PUT", "/api/admin/email/settings", {
+      token: owner, body: { provider: "RESEND", enabled: true, guestEnabled: false, fromEmail: "booking@phasakura.test" },
+    });
+    assert.equal(s.status, 200, JSON.stringify(s.body));
+    assert.deepEqual([s.data.providerChoice, s.data.provider, s.data.guestEnabled], [null, "ZOHO", false]);
+    assert.equal((await test()).data.status, "SENT");
     assert.equal(h.zoho.sent.length, 1);
   });
 
@@ -207,6 +260,9 @@ describe("Zoho configuration", () => {
 
   it("which provider: all three Zoho secrets, else Resend, else none; a bad region never sends the secrets", async () => {
     assert.equal(createEmailSender(env)?.provider, "ZOHO");
+    const both = createEmailSenders({ ...env, RESEND_API_KEY: "re_x" });
+    assert.deepEqual([pickEmailSender(both, null)?.provider, pickEmailSender(both, "RESEND")?.provider, pickEmailSender(both, "ZOHO")?.provider], ["ZOHO", "RESEND", "ZOHO"]);
+    assert.equal(pickEmailSender(createEmailSenders(env), "RESEND"), null, "a chosen provider is never swapped");
     assert.equal(createEmailSender({ ...env, ZOHO_REFRESH_TOKEN: " ", RESEND_API_KEY: "re_x" })?.provider, "RESEND");
     assert.equal(zohoConfigured({ ...env, ZOHO_CLIENT_SECRET: undefined }), false);
     assert.equal(createEmailSender({ ZOHO_CLIENT_ID: "1000.ID" }), null);

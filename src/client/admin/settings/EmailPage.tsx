@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
-import type { EmailLogDto, EmailRecipientDto, EmailSettingsDto } from "../../../shared/email-types.ts";
+import { EMAIL_PROVIDERS, type EmailLogDto, type EmailProviderName, type EmailRecipientDto, type EmailSettingsDto } from "../../../shared/email-types.ts";
 import { format } from "../../../shared/i18n/admin-messages.ts";
 import { getNotifyMessages } from "../../../shared/i18n/admin-notify-messages.ts";
 import { LOCALES, type LocaleCode } from "../../../shared/i18n/locales.ts";
@@ -67,14 +67,17 @@ function SettingsCard() {
   const { t } = useAdmin();
   const { m, text, fields } = useNotify();
   const [s, setS] = useState<EmailSettingsDto | null>(null);
-  const [f, setF] = useState({ enabled: false, guestEnabled: true, fromName: "", fromEmail: "", replyTo: "" });
+  const [f, setF] = useState({ provider: "" as EmailProviderName | "", enabled: false, guestEnabled: true, fromName: "", fromEmail: "", replyTo: "" });
   const [msg, setMsg] = useState<Msg>(null);
   const [fieldErr, setFieldErr] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
 
   const apply = (d: EmailSettingsDto) => {
     setS(d);
-    setF({ enabled: d.enabled, guestEnabled: d.guestEnabled, fromName: d.fromName ?? "", fromEmail: d.fromEmail ?? "", replyTo: d.replyTo ?? "" });
+    setF({
+      provider: d.providerChoice ?? "", enabled: d.enabled, guestEnabled: d.guestEnabled,
+      fromName: d.fromName ?? "", fromEmail: d.fromEmail ?? "", replyTo: d.replyTo ?? "",
+    });
   };
   useEffect(() => {
     apiGet<EmailSettingsDto>("/api/admin/email/settings").then(apply, (err: unknown) => setMsg({ kind: "error", text: text(err) }));
@@ -88,7 +91,7 @@ function SettingsCard() {
     setFieldErr({});
     try {
       apply(await apiRequest<EmailSettingsDto>("PUT", "/api/admin/email/settings", {
-        enabled: f.enabled, guestEnabled: f.guestEnabled,
+        provider: f.provider || null, enabled: f.enabled, guestEnabled: f.guestEnabled,
         fromName: f.fromName.trim() || null, fromEmail: f.fromEmail.trim() || null, replyTo: f.replyTo.trim() || null,
       }));
       setMsg({ kind: "success", text: t.common.saved });
@@ -101,18 +104,34 @@ function SettingsCard() {
   }
 
   if (!s) return msg ? <Alert kind={msg.kind}>{msg.text}</Alert> : <p role="status">{t.common.loading}</p>;
+  /** The provider that will send with the choice on screen (before it is saved). */
+  const sends: EmailProviderName | null = f.provider ? (s.available.includes(f.provider) ? f.provider : null) : s.available[0] ?? null;
   return (
     <>
       {msg && <Alert kind={msg.kind}>{msg.text}</Alert>}
-      <div className="adm-card">
-        <h2 className="adm-h2">{m.providerTitle}</h2>
-        <dl className="adm-dl">
-          <dt>{m.provider}</dt>
-          <dd>{s.provider ? <span className="adm-badge adm-badge--active">✓ {m[`provider${s.provider}`]}</span> : <span className="adm-badge adm-badge--suspended">{m.providerMissing}</span>}</dd>
-        </dl>
-        <p className="adm-field__hint">{s.provider === "RESEND" ? m.domainHint : m.zohoHint}</p>
-      </div>
       <form className="adm-card" onSubmit={(e) => void save(e)} noValidate>
+        <h2 className="adm-h2">{m.providerTitle}</h2>
+        <fieldset className="adm-fieldset" disabled={busy}>
+          {/* Which service sends: automatic (Zoho Mail when set up, else Resend), or one of them. */}
+          <div className="email-providers" role="radiogroup" aria-label={m.provider}>
+            {(["", ...EMAIL_PROVIDERS] as const).map((p) => {
+              const ready = p === "" ? s.available.length > 0 : s.available.includes(p);
+              return (
+                <label key={p || "AUTO"} className={`email-provider${f.provider === p ? " email-provider--on" : ""}`}>
+                  <input type="radio" name="provider" value={p} checked={f.provider === p} disabled={!ready && f.provider !== p}
+                    onChange={() => setF({ ...f, provider: p })} />
+                  <span className="email-provider__name">{p ? m[`provider${p}`] : m.providerAuto}</span>
+                  <span className={`adm-badge ${ready ? "adm-badge--active" : "adm-badge--suspended"}`}>
+                    {p === "" ? (s.available.length ? format(m.autoUses, { name: m[`provider${s.available[0]!}`] }) : m.notSetUp) : ready ? `✓ ${m.setUp}` : m.notSetUp}
+                  </span>
+                  {p && !ready && <span className="adm-field__hint">{m[`missing${p}`]}</span>}
+                </label>
+              );
+            })}
+          </div>
+          {fieldErr.provider && <p className="adm-field__error">{fieldErr.provider}</p>}
+          <p className="adm-field__hint">{sends === "RESEND" ? m.domainHint : sends === "ZOHO" ? m.zohoHint : m.providerMissing}</p>
+        </fieldset>
         <h2 className="adm-h2">{m.settingsTitle}</h2>
         <fieldset className="adm-fieldset" disabled={busy}>
           <label className="adm-check"><input type="checkbox" checked={f.enabled} onChange={(e) => setF({ ...f, enabled: e.currentTarget.checked })} /><span>{m.enabled}</span></label>
@@ -122,7 +141,7 @@ function SettingsCard() {
             <Field label={m.fromEmail} hint={format(m.fromEmailHint, { domain: siteMailDomain(window.location.hostname) })} type="email" autoComplete="off" maxLength={254} value={f.fromEmail} error={fieldErr.fromEmail}
               onChange={(e) => setF({ ...f, fromEmail: e.currentTarget.value })} />
             {/* Zoho Mail sends with the mailbox's own name and has no Reply-To: these two only apply to Resend. */}
-            {s.provider === "RESEND" && (
+            {sends === "RESEND" && (
               <>
                 <Field label={m.fromName} hint={m.fromNameHint} maxLength={80} value={f.fromName} error={fieldErr.fromName}
                   onChange={(e) => setF({ ...f, fromName: e.currentTarget.value })} />

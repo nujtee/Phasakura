@@ -6,6 +6,8 @@ export interface EmailSettingsRow {
   from_name: string | null;
   from_email: string | null;
   reply_to: string | null;
+  /** The chosen provider (migration 0067); null = automatic. Absent before the migration. */
+  provider?: string | null;
   updated_at: string;
 }
 
@@ -54,31 +56,47 @@ const LOG_COLUMNS = `id, notification_type, idempotency_key, booking_id, languag
 const EMAIL_ON = "EXISTS (SELECT 1 FROM email_settings s WHERE s.id = 1 AND s.enabled = 1)";
 const GUEST_ON = "EXISTS (SELECT 1 FROM email_settings s WHERE s.id = 1 AND s.enabled = 1 AND s.guest_enabled = 1)";
 
+const SETTINGS_SQL = "SELECT enabled, guest_enabled, from_name, from_email, reply_to, provider, updated_at FROM email_settings WHERE id = 1";
+const SETTINGS_LEGACY_SQL = "SELECT enabled, guest_enabled, from_name, from_email, reply_to, updated_at FROM email_settings WHERE id = 1";
+const SAVE_SETTINGS_SQL = `INSERT INTO email_settings (id, enabled, guest_enabled, from_name, from_email, reply_to, updated_at, updated_by, provider)
+         VALUES (1, ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)
+         ON CONFLICT (id) DO UPDATE SET enabled = excluded.enabled, guest_enabled = excluded.guest_enabled, from_name = excluded.from_name,
+           from_email = excluded.from_email, reply_to = excluded.reply_to, provider = excluded.provider,
+           updated_at = excluded.updated_at, updated_by = excluded.updated_by`;
+/** Before migration 0067. */
+const SAVE_SETTINGS_LEGACY_SQL = `INSERT INTO email_settings (id, enabled, guest_enabled, from_name, from_email, reply_to, updated_at, updated_by)
+         VALUES (1, ?1, ?2, ?3, ?4, ?5, ?6, ?7)
+         ON CONFLICT (id) DO UPDATE SET enabled = excluded.enabled, guest_enabled = excluded.guest_enabled, from_name = excluded.from_name,
+           from_email = excluded.from_email, reply_to = excluded.reply_to, updated_at = excluded.updated_at, updated_by = excluded.updated_by`;
+
 /** E-mail settings, staff recipients and the e-mail outbox (migration 0023). */
 export class EmailRepository {
   constructor(private readonly db: D1DatabaseLike) {}
 
   async settings(): Promise<EmailSettingsRow | null> {
     try {
-      return await this.db
-        .prepare("SELECT enabled, guest_enabled, from_name, from_email, reply_to, updated_at FROM email_settings WHERE id = 1")
-        .first<EmailSettingsRow>();
+      return await this.db.prepare(SETTINGS_SQL).first<EmailSettingsRow>();
     } catch (error) {
       // Code deployed before migration 0023: e-mail is simply off.
       if (/no such table/i.test(String(error))) return null;
+      // Before migration 0067: no provider choice (automatic).
+      if (/no such column/i.test(String(error))) return this.db.prepare(SETTINGS_LEGACY_SQL).first<EmailSettingsRow>();
       throw error;
     }
   }
 
-  saveSettingsStatement(s: { enabled: boolean; guestEnabled: boolean; fromName: string | null; fromEmail: string | null; replyTo: string | null }, actorId: string, now: string): D1PreparedStatementLike {
-    return this.db
-      .prepare(
-        `INSERT INTO email_settings (id, enabled, guest_enabled, from_name, from_email, reply_to, updated_at, updated_by)
-         VALUES (1, ?1, ?2, ?3, ?4, ?5, ?6, ?7)
-         ON CONFLICT (id) DO UPDATE SET enabled = excluded.enabled, guest_enabled = excluded.guest_enabled, from_name = excluded.from_name,
-           from_email = excluded.from_email, reply_to = excluded.reply_to, updated_at = excluded.updated_at, updated_by = excluded.updated_by`,
-      )
-      .bind(s.enabled ? 1 : 0, s.guestEnabled ? 1 : 0, s.fromName, s.fromEmail, s.replyTo, now, actorId);
+  /**
+   * `withProvider` = the column of migration 0067 exists (the row read just before has it): without it the choice
+   * is not saved, the rest is.
+   */
+  saveSettingsStatement(
+    s: { enabled: boolean; guestEnabled: boolean; fromName: string | null; fromEmail: string | null; replyTo: string | null; provider: string | null },
+    actorId: string, now: string, withProvider = true,
+  ): D1PreparedStatementLike {
+    const values = [s.enabled ? 1 : 0, s.guestEnabled ? 1 : 0, s.fromName, s.fromEmail, s.replyTo, now, actorId];
+    return withProvider
+      ? this.db.prepare(SAVE_SETTINGS_SQL).bind(...values, s.provider)
+      : this.db.prepare(SAVE_SETTINGS_LEGACY_SQL).bind(...values);
   }
 
   // ------------------------------------------------------------------ staff recipients

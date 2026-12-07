@@ -202,13 +202,27 @@ npx wrangler secret list            # ดูได้แค่ชื่อ
 | `GA4_SERVICE_ACCOUNT_KEY` | ตัวเลข GA4 บน Dashboard (ใส่ property ID ใน Admin → Marketing → GA4) |
 | `ZOHO_CLIENT_ID`, `ZOHO_CLIENT_SECRET`, `ZOHO_REFRESH_TOKEN` | อีเมลแจ้งเตือนจากกล่อง Zoho Mail ของร้าน (Admin → ตั้งค่า → อีเมลแจ้งเตือน) — วิธีสร้างดูหัวข้อ "อีเมลผ่าน Zoho Mail" ด้านล่าง |
 | `ZOHO_REGION` | ไม่บังคับ: data center ของ Zoho ถ้าไม่ใช่ US (`eu`, `in`, `com.au`, `jp`, `ca`, `sa`) — ดูจากโดเมนตอน login Zoho Mail |
-| `RESEND_API_KEY` | ไม่บังคับ: ส่งผ่าน Resend แทน (ใช้เฉพาะเมื่อยังไม่ได้ตั้ง Zoho) — ต้องยืนยันโดเมนผู้ส่งใน Resend |
+| `RESEND_API_KEY` | ส่งผ่าน Resend — ต้องยืนยันโดเมนผู้ส่งใน Resend · ตั้งไว้คู่กับ Zoho ได้ แล้วเลือกใน Admin → ตั้งค่า → อีเมลแจ้งเตือน → การเชื่อมต่อ (อัตโนมัติ = Zoho ก่อน ถ้ามี) |
 | `PAYPAL_CLIENT_ID`, `PAYPAL_CLIENT_SECRET` | PayPal Checkout (Admin → การเงิน → ตั้งค่าการชำระเงิน) — PayPal Developer → Apps & Credentials → สร้าง REST app (Live) |
 | `PAYPAL_ENV` | ไม่บังคับ: `sandbox` เฉพาะตอนทดสอบด้วย credentials ของ sandbox (ไม่ตั้ง = PayPal จริง) |
 | `MAPTILER_API_KEY` | แผนผังที่พักแบบภาพดาวเทียม (หลังบ้าน → ที่พัก → แผนผังที่พัก) — cloud.maptiler.com → API keys |
 
 `SLIP_VERIFICATION_API_KEY` อย่างเดียว (ไม่ตั้ง `SLIP_VERIFY_PROVIDER`) = ใช้ EasySlip — **อย่าเปิด IP whitelist ใน EasySlip**
 (Cloudflare Workers ไม่มี IP ขาออกคงที่) โหมด Auto / Manual approve เลือกใน Admin → การเงิน → ตั้งค่าการชำระเงิน
+
+### เลือกบริการส่งอีเมล (migration 0067)
+
+Admin → ตั้งค่า → อีเมลแจ้งเตือน → **การเชื่อมต่อ**: อัตโนมัติ (ค่าเริ่มต้น — Zoho Mail ถ้าตั้ง Secrets ไว้ ไม่งั้น Resend) /
+Zoho Mail / Resend · เลือกได้เฉพาะบริการที่ตั้ง Secrets แล้ว · ถ้าเลือกไว้แล้ว Secrets ของบริการนั้นถูกลบ ระบบ **ไม่** สลับไปส่งอีกบริการเอง
+(อีเมลผู้ส่งอาจอยู่คนละโดเมน) — การส่งจะค้างแจ้ง "ยังไม่ได้ตั้งค่าผู้ให้บริการอีเมล" จนกว่าจะเลือกใหม่หรือใส่ Secrets คืน ·
+เปลี่ยนบริการแล้วตรวจ "อีเมลผู้ส่ง" ให้ตรงกับบริการนั้น แล้วกด "ส่งทดสอบ"
+
+### อีเมลผ่าน Resend
+
+1. resend.com → Domains → Add Domain (โดเมนของเว็บ) → เพิ่ม DNS ที่ Resend ให้ใน Cloudflare (ปิด proxy) → Verify
+2. API Keys → Create API Key (Permission: Sending access, Domain: โดเมนนั้น) → คัดค่า (แสดงครั้งเดียว)
+3. Cloudflare → Worker ของเว็บ → Settings → Variables and Secrets → Add → Type **Secret** → `RESEND_API_KEY` → Deploy
+4. Admin → ตั้งค่า → อีเมลแจ้งเตือน → เลือก **Resend** → อีเมลผู้ส่ง = อีเมลบนโดเมนที่ยืนยันแล้ว (ตั้งชื่อผู้ส่ง / ตอบกลับไปที่ ได้) → บันทึก → "ส่งทดสอบ"
 
 ### อีเมลผ่าน Zoho Mail
 
