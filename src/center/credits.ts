@@ -257,19 +257,6 @@ export function creditPayeeNote(row: CenterCreditRow | null, me: { role: string 
   return me.role === "PLATFORM_OWNER" ? "ยังไม่ได้รับค่ากลาง — กดเปิดแล้วระบบจะส่งค่ากลางให้ก่อน" : 'ยังไม่ได้รับค่ากลาง — ให้เจ้าของแพลตฟอร์มส่งจากเมนู "เครดิต" ก่อน';
 }
 
-/**
- * The on / off switch (site page and the credits table). Off → on needs somewhere for top-ups to be paid: the
- * site's own, or Center's shared settings that the owner's click sends first; otherwise the button is disabled.
- */
-export function creditSwitchForm(action: string, site: string | null, on: boolean, payeeSet: boolean, row: CenterCreditRow | null, me: { role: string }, compact = false): string {
-  const blocked = !on && !payeeSet && (!hasPayee(row) || me.role !== "PLATFORM_OWNER");
-  const label = compact ? (on ? "ปิด" : "เปิด") : (on ? "ปิดระบบเครดิต" : "เปิดระบบเครดิต");
-  const why = on ? (compact ? "เหตุผลที่ปิด" : "เหตุผลที่ปิด (การจองจะไม่ถูกหักเครดิต)") : "เหตุผลที่เปิด";
-  return `<form method="post" action="${esc(action)}" class="inline">${site ? `<input type="hidden" name="site" value="${esc(site)}">` : ""}<input type="hidden" name="credits" value="${on ? "off" : "on"}">
-<input name="reason" required minlength="3" maxlength="300" placeholder="${why}" aria-label="${why}"${blocked ? " disabled" : ""}${compact ? ' style="width:180px"' : ""}>
-<button type="submit"${on ? ' class="danger"' : ""}${blocked ? " disabled" : ""}>${label}</button></form>`;
-}
-
 /** The "ยอดเครดิต" tab: what each site reports (switches are on the "ฟีเจอร์" tab). */
 export function siteTableHtml(views: SiteCreditView[], row: CenterCreditRow | null, canEdit: boolean, role: string): string {
   const rows = views.map(({ site, res, sync }) => {

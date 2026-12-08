@@ -1,7 +1,7 @@
 import { listCreateSiteRuns, listOpenPulls, listReleaseRuns, mergePull, releaseSelection, startCreateSite, startRelease, type OpenPull, type ReleaseRun } from "./releases.ts";
 import { CloudflareZones, normalizeDomain, validDomain } from "./cloudflare.ts";
 import { CENTER_ROLES, type CenterActor, type CenterRole } from "../shared/center-protocol.ts";
-import { CENTER_FEATURES, type CenterFeaturesDto } from "../shared/channel-types.ts";
+import { CENTER_FEATURES, type CenterChannelsDto, type CenterFeaturesDto } from "../shared/channel-types.ts";
 import { hashPassword, validatePasswordPolicy, verifyPassword } from "../worker/security/password.ts";
 import { randomToken, sha256Hex } from "../worker/security/tokens.ts";
 import { parseSites, type CenterEnv, type CenterSite } from "./env.ts";
@@ -12,13 +12,13 @@ import { verifyLineSignature, createLineApi, type FetchLike } from "../worker/li
 import { ALERT_LABELS, lineWebhook, loadSettings, runChecks, securityAlert, sendTest, SETTING_TYPES, type SettingType } from "./monitor.ts";
 import { newRecoveryCodes, newTotpSecret, normalizeRecoveryCode, otpauthUri, qrSvg, verifyTotp } from "./totp.ts";
 import {
-  creditFormHtml, creditPayeeNote, creditSwitchForm, fromBase64, hasPayee, isQrMime, loadCredit, loadSync, newVersion, parseCreditForm, pushCredit, QR_MAX_BYTES, sha256Bytes,
+  creditFormHtml, creditPayeeNote, fromBase64, hasPayee, isQrMime, loadCredit, loadSync, newVersion, parseCreditForm, pushCredit, QR_MAX_BYTES, sha256Bytes,
   siteTableHtml, sniffQr, syncListHtml, toBase64, type CenterCreditRow, type SiteCreditView,
 } from "./credits.ts";
 import { loadDomains, refreshDomains } from "./domains.ts";
 import { overviewHtml } from "./overview.ts";
 import { loadMultiStay, multiStayCardHtml, multiStayFor, parseFee, type MultiStayState } from "./multi-stay.ts";
-import { FEATURE_NAME, featuresHtml, parseFeatureForm, type FeatureChange } from "./credit-features.ts";
+import { FEATURE_NAME, featuresHtml, parseFeatureForm, type FeatureChange, type SiteSwitches } from "./credit-features.ts";
 import { CREDIT_PLANS, MAX_CREDIT_AMOUNT, type CenterCreditOverviewDto, type CenterCreditSettings, type CreditTopupDto } from "../shared/credit-types.ts";
 import { topupsBody, type SiteTopups, type SiteTopupView } from "./topups.ts";
 
@@ -613,32 +613,26 @@ ${me.role === "PLATFORM_OWNER" ? '<p class="small muted">ไฟล์มีข�
     // ---- OTA channels (phase O1): the same switch as the site's SUPER_ADMIN.
     const ch = channels.status === 200 ? channels.data : undefined;
     const canSwitch = me.role === "PLATFORM_OWNER" || me.role === "OPERATOR";
+    // The switches themselves live on Credits → "ฟีเจอร์" (every site side by side); this page shows the state.
+    const switchHere = `<p class="small muted">${canSwitch ? '<a href="/credits?tab=features">เปิด / ปิดที่ เครดิต → ฟีเจอร์</a> · ' : ""}Super Admin ของเว็บเปิด / ปิดเองได้เช่นกัน ทุกครั้งถูกบันทึกทั้งใน Center และในเว็บ</p>`;
     const channelsHtml = `<div class="card"><h2 style="margin-top:0">เชื่อมต่อ OTA (iCal: Booking.com / Agoda / Airbnb / Vrbo / อื่น ๆ)</h2>
 ${!ch ? `<p class="warn">อ่านสถานะไม่ได้: ${esc(siteError(channels.status, channels.error?.code))}</p>` : `
 <p><strong>ปฏิทิน iCal</strong> — ${ch.ical.enabled ? '<span class="ok">เปิดอยู่</span>' : '<span class="muted">ปิดอยู่</span>'}
 ${ch.ical.enabled ? `<br><span class="small">เชื่อมปฏิทินจาก OTA ${ch.ical.feedsWithImport} ลิงก์ · อ่านล่าสุด ${esc(bkk(ch.ical.lastImportAt))}${ch.ical.errors ? ` · <span class="warn">อ่านไม่ได้ ${ch.ical.errors} ลิงก์</span>` : ""}${ch.ical.conflicts ? ` · <span class="bad">จองซ้ำ ${ch.ical.conflicts} คืน</span>` : ""}</span>` : ""}</p>
-${canSwitch ? `<form method="post" action="/sites/${esc(slug)}/channels" class="inline"><input type="hidden" name="ical" value="${ch.ical.enabled ? "off" : "on"}">${reasonInput(ch.ical.enabled ? "เหตุผลที่ปิด" : "เหตุผลที่เปิด เช่น เจ้าของเว็บขอเชื่อม Booking.com")}<button type="submit"${ch.ical.enabled ? ' class="danger"' : ""}>${ch.ical.enabled ? "ปิด iCal" : "เปิด iCal"}</button></form>` : '<p class="muted small">เปิด / ปิดได้เฉพาะเจ้าของแพลตฟอร์มและผู้ดูแลระบบ</p>'}
 <p><strong>Channex</strong> — ${ch.channex.enabled ? '<span class="ok">เปิดอยู่</span>' : '<span class="muted">ปิดอยู่</span>'}
 <span class="small"> · บัญชี ${ch.channex.environment === "production" ? "ใช้งานจริง" : "ทดลอง (staging)"}${ch.channex.available ? "" : ' · <span class="warn">ยังไม่ได้ตั้ง CHANNEX_API_KEY</span>'}${ch.channex.propertyTitle ? ` · ที่พัก ${esc(ch.channex.propertyTitle)} · จับคู่แล้ว ${ch.channex.mappedUnits} หลัง` : ""}</span></p>
-${canSwitch && ch.channex.available ? `<form method="post" action="/sites/${esc(slug)}/channels" class="inline"><input type="hidden" name="channex" value="${ch.channex.enabled ? "off" : "on"}">${reasonInput(ch.channex.enabled ? "เหตุผลที่ปิด Channex" : "เหตุผลที่เปิด Channex")}<button type="submit"${ch.channex.enabled ? ' class="danger"' : ""}>${ch.channex.enabled ? "ปิด Channex" : "เปิด Channex"}</button></form>` : ""}
-<p class="small muted">เปิดแล้ว เจ้าของเว็บตั้งลิงก์ปฏิทินของแต่ละห้องได้ที่หลังบ้าน → ที่พัก → เชื่อมต่อ OTA · Super Admin ของเว็บเปิด / ปิดเองได้เช่นกัน</p>`}</div>`;
+<p class="small muted">เปิดแล้ว เจ้าของเว็บตั้งลิงก์ปฏิทินของแต่ละห้องได้ที่หลังบ้าน → ที่พัก → เชื่อมต่อ OTA</p>`}${switchHere}</div>`;
 
     // ---- Other features only a SUPER_ADMIN switches: the site plan (landscape) and the app-usage credit system.
     const ft = features.status === 200 ? features.data : undefined;
-    const featureForm = (feature: string, on: boolean, label: string, why: string) => canSwitch
-      ? `<form method="post" action="/sites/${esc(slug)}/features" class="inline"><input type="hidden" name="${feature}" value="${on ? "off" : "on"}">${reasonInput(why)}<button type="submit"${on ? ' class="danger"' : ""}>${on ? "ปิด" : "เปิด"}${label}</button></form>`
-      : "";
     const stateHtml = (on: boolean) => (on ? '<span class="ok">เปิดอยู่</span>' : '<span class="muted">ปิดอยู่</span>');
     const featuresHtml = `<div class="card"><h2 style="margin-top:0">ฟังก์ชันที่ Super Admin เปิด / ปิด</h2>
 ${!ft ? `<p class="warn">อ่านสถานะไม่ได้: ${esc(siteError(features.status, features.error?.code))}${features.status === 404 ? " — Release เว็บนี้ก่อน" : ""}</p>` : `
 <p><strong>แผนผังที่พัก</strong> — ${ft.landscape ? stateHtml(ft.landscape.enabled) : '<span class="warn">ฐานข้อมูลยังไม่อัปเดต (Release เว็บนี้ก่อน)</span>'}
 ${ft.landscape ? `<br><span class="small">แผนผัง ${ft.landscape.layouts} แผน · ${ft.landscape.publicLayout ? `หน้าจองแสดง “${esc(ft.landscape.publicLayout)}” ฉบับที่ ${ft.landscape.publicVersion ?? "-"}` : "หน้าจองยังไม่แสดงแผนผัง"}</span>` : ""}</p>
-${ft.landscape ? featureForm("landscape", ft.landscape.enabled, "แผนผังที่พัก", ft.landscape.enabled ? "เหตุผลที่ปิด" : "เหตุผลที่เปิด เช่น เจ้าของเว็บขอใช้แผนผัง") : ""}
 <p><strong>ระบบเครดิต (ค่าธรรมเนียมการใช้ App)</strong> — ${ft.credits ? stateHtml(ft.credits.enabled) : '<span class="muted">ไม่มีข้อมูล</span>'}
 ${ft.credits ? `<br><span class="small">คงเหลือ ${ft.credits.balance.toLocaleString("en-US")} เครดิต · กันไว้ ${ft.credits.held.toLocaleString("en-US")} · แพ็กเกจ ${esc(ft.credits.plan ?? "-")}${ft.credits.payeeSet ? "" : ` · <span class="warn">${esc(creditPayeeNote(sharedCredit, me))}</span>`}</span>` : ""}</p>
-${ft.credits && canSwitch ? creditSwitchForm(`/sites/${slug}/features`, null, ft.credits.enabled, ft.credits.payeeSet, sharedCredit, me) : ""}
-${canSwitch ? "" : '<p class="muted small">เปิด / ปิดได้เฉพาะเจ้าของแพลตฟอร์มและผู้ดูแลระบบ</p>'}
-<p class="small muted">Super Admin ของเว็บเปิด / ปิดเองได้เช่นกัน (หลังบ้าน → ที่พัก → แผนผังที่พัก / การเงิน → จัดการเติมเครดิต) ทุกครั้งถูกบันทึกทั้งใน Center และในเว็บ</p>`}</div>`;
+`}${switchHere}</div>`;
 
     const revokeHtml = me.role === "SUPPORT_READONLY" ? "" : `<div class="card"><h2 style="margin-top:0">session ของ Center ในเว็บนี้</h2>
 <p class="small muted">ออกจากหลังบ้านของเว็บนี้ทุกคนที่เข้ามาจาก Center (บัญชี "Center · …") และยกเลิกตั๋ว SSO ที่ยังไม่ได้ใช้ — admin ของเว็บเองไม่ถูกกระทบ</p>
@@ -1126,7 +1120,7 @@ ${runsCard}`,
     const tabLink = (t: CreditTab, label: string) => `<a href="/credits?tab=${t}"${tab === t ? ' aria-current="page"' : ""}>${label}</a>`;
     const tabs = `<nav class="tabs" aria-label="เครดิต">${tabLink("balance", "ยอดเครดิต")}${tabLink("features", "ฟีเจอร์")}${tabLink("shared", "ค่ากลางและการส่ง")}<a href="/topups">คำขอเติมเครดิต (${pending})</a></nav>`;
     const body = tab === "features"
-      ? featuresHtml(views, row, multiStay, me.role)
+      ? featuresHtml(views, row, multiStay, me.role, await siteSwitches(ctx, me))
       : tab === "shared"
         ? `<div class="card">${multiStayCardHtml(multiStay, canEdit, ctx.sites.length)}</div>
 <div class="card">${head}${syncListHtml(views, row)}${importForm}${canEdit && row ? '<form method="post" action="/credits/sync" class="inline"><input type="hidden" name="site" value="all"><button class="plain" type="submit">ส่งค่ากลางให้ทุกเว็บอีกครั้ง</button></form>' : ""}${creditFormHtml(row, canEdit, draft)}</div>`
@@ -1134,9 +1128,40 @@ ${runsCard}`,
     return html(page({
       title: "เครดิต", user: me, current: "credits", flash,
       body: `<h1>เครดิตการใช้ App — ทุกเว็บ</h1>
-<p class="muted small">ค่ากลางตั้งครั้งเดียวที่นี่แล้วส่งให้ทุกเว็บ (หน้า "จัดการเติมเครดิต → ตั้งค่า" ของแต่ละเว็บเป็นแบบอ่านอย่างเดียว) · ฟีเจอร์เปิด / ปิดรายเว็บได้หลายเว็บพร้อมกัน</p>
+<p class="muted small">ค่ากลางตั้งครั้งเดียวที่นี่แล้วส่งให้ทุกเว็บ (หน้า "จัดการเติมเครดิต → ตั้งค่า" ของแต่ละเว็บเป็นแบบอ่านอย่างเดียว) · แท็บ "ฟีเจอร์" เปิด / ปิดระบบเครดิต Theme จองหลายที่พัก แผนผังที่พัก iCal และ Channex ได้หลายเว็บพร้อมกัน</p>
 ${tabs}${body}`,
     }), flash?.kind === "error" ? 422 : 200);
+  }
+
+  /** Site plan and OTA switches of every site, for the "ฟีเจอร์" tab. */
+  async function siteSwitches(ctx: Ctx, me: Me): Promise<Map<string, SiteSwitches>> {
+    const client = new SiteClient(ctx.env, 8000, clock);
+    const actor = actorOf(me);
+    const rows = await Promise.all(ctx.sites.map(async (site) => {
+      const [features, channels] = await Promise.all([
+        client.call<CenterFeaturesDto>(site, "GET", "/api/center/features", actor),
+        client.call<CenterChannelsDto>(site, "GET", "/api/center/channels", actor),
+      ]);
+      return [site.slug, { features, channels }] as const;
+    }));
+    return new Map(rows);
+  }
+
+  /** Site plan on / off for one site; audited here (the site audits its own side). */
+  async function sendLandscape(ctx: Ctx, me: Me, site: CenterSite, on: boolean, reason: string): Promise<{ ok: boolean; text: string }> {
+    const res = await new SiteClient(ctx.env, 8000, clock).call<CenterFeaturesDto>(site, "PUT", "/api/center/features", { ...actorOf(me), reason }, { landscape: on });
+    await audit(ctx, me.id, `FEATURE_LANDSCAPE_${on ? "ON" : "OFF"}`, site.slug, reason, { ok: res.status === 200, status: res.status, error: res.error?.code ?? null }).run();
+    if (res.status !== 200) return { ok: false, text: `${site.name}: ${res.status === 404 ? "ยังไม่รองรับ — Release เว็บนี้ก่อน" : siteError(res.status, res.error?.code)}` };
+    return { ok: true, text: `${on ? "เปิด" : "ปิด"}แผนผังที่พักของ ${site.name}` };
+  }
+
+  /** iCal or Channex on / off for one site; audited here (the site audits its own side). */
+  async function sendChannel(ctx: Ctx, me: Me, site: CenterSite, feature: "ical" | "channex", on: boolean, reason: string): Promise<{ ok: boolean; text: string }> {
+    const res = await new SiteClient(ctx.env, 8000, clock).call<CenterChannelsDto>(site, "PUT", "/api/center/channels", { ...actorOf(me), reason }, { [feature]: on });
+    const name = feature === "ical" ? "iCal" : "Channex";
+    await audit(ctx, me.id, `CHANNEL_${feature.toUpperCase()}_${on ? "ON" : "OFF"}`, site.slug, reason, { ok: res.status === 200, status: res.status, error: res.error?.code ?? null }).run();
+    if (res.status === 200) return { ok: true, text: `${on ? "เปิด" : "ปิด"} ${name} ของ ${site.name}` };
+    return { ok: false, text: res.error?.code === "CHANNEX_NOT_CONFIGURED" ? `${site.name} ยังไม่ได้ตั้ง CHANNEX_API_KEY ใน Cloudflare` : `${site.name} (${name}): ${siteError(res.status, res.error?.code)}` };
   }
 
   /** Which tab: `?tab=`, else the tab of the form just sent. */
@@ -1175,8 +1200,13 @@ ${tabs}${body}`,
       const r = await switchCredits(ctx, me, c.site, c.on, reason);
       (r.kind === "ok" ? done : failed).push(r.text);
     }
-    await Promise.all(of("t").map(async (c) => {
-      const r = await sendTheme(ctx, me, c.site, c.on, reason);
+    await Promise.all([
+      ...of("t").map((c) => sendTheme(ctx, me, c.site, c.on, reason)),
+      ...of("l").map((c) => sendLandscape(ctx, me, c.site, c.on, reason)),
+      ...of("i").map((c) => sendChannel(ctx, me, c.site, "ical", c.on, reason)),
+      ...of("x").map((c) => sendChannel(ctx, me, c.site, "channex", c.on, reason)),
+    ].map(async (p) => {
+      const r = await p;
       (r.ok ? done : failed).push(r.text);
     }));
     const multi = of("m");
