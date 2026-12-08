@@ -105,6 +105,8 @@ label.check{display:flex;gap:8px;align-items:flex-start;font-weight:400;margin:6
 .pill.empty{background:rgba(198,40,40,.12);color:var(--bad)}.pill.off{background:rgba(95,102,115,.14);color:var(--muted)}
 th.num,td.num{text-align:right}.card.flush{padding:0}
 table.features th{vertical-align:bottom}table.features td{vertical-align:middle;padding:10px 12px}table.features th{padding:12px}
+table.features td:not(:first-child):not(:last-child),table.features th:not(:first-child):not(:last-child){width:13%}
+table.features td:first-child,table.features th:first-child{position:sticky;left:0;z-index:1;background:var(--card);min-width:130px}
 .sub{font-weight:400}.bulk{margin-top:4px;font-weight:400;color:var(--muted)}.bulk button{padding:2px 0;font-weight:500;border:0;font-size:.82rem;text-decoration:underline;text-underline-offset:2px}
 .cell{display:flex;align-items:center;gap:10px;flex-wrap:wrap;border-radius:10px;padding:6px 8px;margin:-6px -8px}
 .cell small{font-size:.8rem}button.small{padding:2px 6px;font-size:.82rem}.cell button.small{border:0;text-decoration:underline}
@@ -116,7 +118,7 @@ table.features th{vertical-align:bottom}table.features td{vertical-align:middle;
 .sw input:checked+.sw-track{background:var(--accent)}.sw input:checked+.sw-track::after{left:21px}
 .sw input:focus-visible+.sw-track{outline:2px solid var(--accent);outline-offset:2px}
 .sw input:disabled+.sw-track{opacity:.45;cursor:not-allowed}
-.savebar{position:sticky;bottom:12px;display:flex;align-items:center;gap:12px;flex-wrap:wrap;background:var(--card);border:1px solid #f5b54a;border-radius:12px;padding:12px 16px;box-shadow:0 8px 24px rgba(16,24,40,.12)}
+.savebar{position:sticky;bottom:12px;z-index:2;display:flex;align-items:center;gap:12px;flex-wrap:wrap;background:var(--card);border:1px solid #f5b54a;border-radius:12px;padding:12px 16px;box-shadow:0 8px 24px rgba(16,24,40,.12)}
 .savebar label{margin:0 0 0 auto}.savebar input{width:min(320px,100%)}
 .page-head{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;flex-wrap:wrap;margin-bottom:16px}.page-head h1{margin:0}.page-head p{margin:2px 0 0}
 .head-acts{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
@@ -140,7 +142,7 @@ details.sso{position:relative;display:inline-block;text-align:left}
 .sso-pop{position:absolute;right:0;top:calc(100% + 6px);z-index:5;width:300px;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px;box-shadow:0 8px 24px rgba(0,0,0,.25);display:flex;flex-direction:column;gap:8px}
 table.sites .sso-pop{position:static;width:260px;margin-top:6px;box-shadow:none}
 .sso-pop label{margin:0;font-size:.85rem}.sso-pop p{margin:0}
-table.features{min-width:760px}@media (max-width:640px){.savebar{position:static}.savebar label{margin:0}}
+table.features{min-width:1180px}@media (max-width:640px){.savebar{position:static}.savebar label{margin:0}}
 `;
 
 export interface LayoutUser {

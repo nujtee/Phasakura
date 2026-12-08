@@ -1117,15 +1117,17 @@ describe("Center: features only a SUPER_ADMIN switches (site plan, credits)", ()
     assert.equal(page.status, 200);
     assert.match(page.text, /ฟังก์ชันที่ Super Admin เปิด \/ ปิด/);
     assert.match(page.text, /แผนผังที่พัก<\/strong> — <span class="muted">ปิดอยู่/);
-    assert.match(page.text, /name="landscape" value="on"/);
-    assert.match(page.text, /<button type="submit" disabled>เปิดระบบเครดิต<\/button>/, "disabled until top-ups have somewhere to go");
+    // The switches moved to Credits → "ฟีเจอร์": the site page shows the state and links there.
+    assert.ok(!page.text.includes('name="landscape" value="on"'));
+    assert.ok(!page.text.includes('action="/sites/phasakura/channels"'));
+    assert.match(page.text, /href="\/credits\?tab=features">เปิด \/ ปิดที่ เครดิต → ฟีเจอร์/);
     assert.match(page.text, /ยังไม่มีบัญชีรับเงินเติมเครดิต — ตั้งค่ากลางในเมนู &quot;เครดิต&quot; ก่อน/);
 
     assert.equal((await ctx.req("POST", "/sites/phasakura/features", { cookie: owner, form: { landscape: "on", reason: "" } })).text.includes("กรุณาระบุเหตุผล"), true);
     const on = await ctx.req("POST", "/sites/phasakura/features", { cookie: owner, form: { landscape: "on", reason: "เจ้าของเว็บขอใช้แผนผัง" } });
     assert.equal(on.status, 200, on.text.slice(0, 300));
     assert.match(on.text, /เปิดแผนผังที่พักของ Phasakura/);
-    assert.match(on.text, /name="landscape" value="off"/);
+    assert.match(on.text, /แผนผังที่พัก<\/strong> — <span class="ok">เปิดอยู่/);
     assert.equal(ctx.site.db.get<{ e: number }>("SELECT enabled AS e FROM landscape_settings")!.e, 1);
     assert.equal(ctx.site.audits("LANDSCAPE_ON").length, 1);
     assert.deepEqual([ctx.audits("FEATURE_LANDSCAPE_ON")[0]!.site, ctx.audits("FEATURE_LANDSCAPE_ON")[0]!.reason], ["phasakura", "เจ้าของเว็บขอใช้แผนผัง"]);
@@ -1354,11 +1356,11 @@ describe("Center: top-up requests of every site (central credits, stage 3)", () 
 });
 
 type CenterTest = Awaited<ReturnType<typeof setup>>;
-type Sw = Partial<Record<"c" | "t" | "m", 0 | 1>>;
+type Sw = Partial<Record<"c" | "t" | "m" | "l" | "i" | "x", 0 | 1>>;
 /** The "ฟีเจอร์" form of the one test site: what each switch was (`was`, default off) and what is ticked now. */
 function fields(now: Sw, was: Sw = {}): Record<string, string> {
   const out: Record<string, string> = {};
-  for (const f of ["c", "t", "m"] as const) {
+  for (const f of ["c", "t", "m", "l", "i", "x"] as const) {
     const w = was[f] ?? 0;
     out[`${f}.phasakura.was`] = String(w);
     if ((now[f] ?? w) === 1) out[`${f}.phasakura`] = "1";
@@ -1374,6 +1376,40 @@ async function addUser(ctx: CenterTest, owner: string, email: string, role: stri
   const set = await ctx.req("POST", `/setup?token=${token}`, { form: { password: PASSWORD, confirm: PASSWORD } });
   return ctx.enroll(set.cookie!);
 }
+
+describe("Center: site plan, iCal and Channex switched from the ฟีเจอร์ tab", () => {
+  it("shows each site's state, switches them with one reason, audits both sides; Channex needs its key", async () => {
+    const ctx = await setup();
+    const owner = await ctx.ownerSession();
+    const tab = await ctx.req("GET", "/credits?tab=features", { cookie: owner });
+    assert.equal(tab.status, 200);
+    assert.match(tab.text, /แผนผังที่พัก<br>/);
+    assert.match(tab.text, /name="l\.phasakura" value="1" data-was="0">/);
+    assert.match(tab.text, /name="i\.phasakura" value="1" data-was="0">/);
+    assert.match(tab.text, /name="x\.phasakura" value="1" data-was="0" disabled/, "no CHANNEX_API_KEY: cannot switch on");
+    assert.match(tab.text, /ยังไม่ได้ตั้ง CHANNEX_API_KEY/);
+    assert.match(tab.text, /name="bulk" value="l:on"/);
+
+    const on = await features(ctx, owner, { l: 1, i: 1 }, "เจ้าของเว็บขอใช้แผนผังและ iCal");
+    assert.equal(on.status, 200, on.text.slice(0, 300));
+    assert.match(on.text, /สำเร็จ 2 รายการ/);
+    assert.equal(ctx.site.db.get<{ e: number }>("SELECT enabled AS e FROM landscape_settings")!.e, 1);
+    assert.equal(ctx.site.db.get<{ e: number }>("SELECT ical_enabled AS e FROM channel_settings")!.e, 1);
+    assert.equal(ctx.audits("FEATURE_LANDSCAPE_ON").at(-1)!.reason, "เจ้าของเว็บขอใช้แผนผังและ iCal");
+    assert.equal(ctx.audits("CHANNEL_ICAL_ON").length, 1);
+    assert.match(on.text, /name="l\.phasakura" value="1" data-was="1" checked>/);
+
+    // "ปิดทุกเว็บ" for the site plan only.
+    const all = await ctx.req("POST", "/credits/features", { cookie: owner, form: { ...fields({}, { l: 1, i: 1 }), bulk: "l:off", reason: "ปิดแผนผังชั่วคราว" } });
+    assert.match(all.text, /สำเร็จ 1 รายการ: ปิดแผนผังที่พักของ Phasakura/);
+    assert.equal(ctx.site.db.get<{ e: number }>("SELECT enabled AS e FROM landscape_settings")!.e, 0);
+    assert.equal(ctx.site.db.get<{ e: number }>("SELECT ical_enabled AS e FROM channel_settings")!.e, 1, "iCal untouched");
+
+    // A forged Channex "on" without the key is refused by the site and said so.
+    const x = await features(ctx, owner, { x: 1 }, "ลองเปิด Channex", { i: 1 });
+    assert.match(x.text, /ไม่สำเร็จ: Phasakura ยังไม่ได้ตั้ง CHANNEX_API_KEY ใน Cloudflare/);
+  });
+});
 
 describe("Center: credits switched on / off per site from the credits page", () => {
   const FORM = {
@@ -1422,7 +1458,7 @@ describe("Center: credits switched on / off per site from the credits page", () 
     assert.equal(enabled(ctx), 0);
     // A forged form.
     assert.equal((await ctx.req("POST", "/credits/features", { cookie: owner, form: { "c.phasakura.was": "2", reason: "xxx" } })).status, 422);
-    assert.equal((await ctx.req("POST", "/credits/features", { cookie: owner, form: { bulk: "x:on", reason: "xxx" } })).status, 422);
+    assert.equal((await ctx.req("POST", "/credits/features", { cookie: owner, form: { bulk: "z:on", reason: "xxx" } })).status, 422);
     assert.equal((await ctx.req("POST", "/credits/features", { cookie: owner, form: { resend: "m.nope", reason: "xxx" } })).status, 422);
   });
 
