@@ -63,7 +63,7 @@ interface Ctx {
   ip: string | null;
 }
 
-type CreditTab = "balance" | "features" | "shared";
+type CreditTab = "balance" | "shared";
 
 interface Me extends LayoutUser {
   id: string;
@@ -168,11 +168,15 @@ export function createCenterApp(options: CenterAppOptions = {}) {
       }
     }
     // Credit settings for every site (Center migration 0006): everyone reads; the owner changes and sends.
+    // The ฟีเจอร์ tab moved to Settings: old links lead there.
+    if (key === "GET /credits" && ctx.url.searchParams.get("tab") === "features") return redirect("/settings/features");
     if (key === "GET /credits") return creditsPage(ctx, me);
     if (key === "GET /credits/qr") return creditQr(ctx);
-    // The "ฟีเจอร์" tab: credits, Theme and several stays for every site changed at once, one reason
-    // (owner / operator; the several-stays switch and amount are the owner's, on the "ค่ากลาง" tab).
-    if (key === "POST /credits/features") {
+    // Settings → "ฟีเจอร์": credits, Theme, several stays, site plan, iCal and Channex for every site, changed at once
+    // with one reason. Everyone reads; owner / operator switch (the several-stays amount is the owner's, on Credits).
+    // The old Credits tab and its form address still lead here.
+    if (key === "GET /settings/features") return featuresPage(ctx, me);
+    if (key === "POST /settings/features" || key === "POST /credits/features") {
       if (me.role !== "PLATFORM_OWNER" && me.role !== "OPERATOR") throw new HttpError(403, "บทบาทของคุณเปิด / ปิดไม่ได้");
       return saveFeatures(ctx, me);
     }
@@ -204,6 +208,8 @@ export function createCenterApp(options: CenterAppOptions = {}) {
       return dashboard(ctx, me, { kind: "ok", text: `ตรวจ ${result.checked} เว็บแล้ว — ${result.events.length ? `${result.events.length} เหตุการณ์ใหม่ (LINE: ${result.delivery})` : "ไม่มีเหตุการณ์ใหม่"}` });
     }
 
+    // The other settings (LINE alerts) are the owner's: the others land on "ฟีเจอร์".
+    if (key === "GET /settings" && me.role !== "PLATFORM_OWNER") return redirect("/settings/features");
     if (me.role !== "PLATFORM_OWNER" && url.pathname.startsWith("/settings")) throw new HttpError(403, "หน้านี้สำหรับเจ้าของแพลตฟอร์มเท่านั้น");
     if (key === "GET /settings") return settingsPage(ctx, me);
     if (key === "POST /settings") return saveSettings(ctx, me);
@@ -613,8 +619,8 @@ ${me.role === "PLATFORM_OWNER" ? '<p class="small muted">ไฟล์มีข�
     // ---- OTA channels (phase O1): the same switch as the site's SUPER_ADMIN.
     const ch = channels.status === 200 ? channels.data : undefined;
     const canSwitch = me.role === "PLATFORM_OWNER" || me.role === "OPERATOR";
-    // The switches themselves live on Credits → "ฟีเจอร์" (every site side by side); this page shows the state.
-    const switchHere = `<p class="small muted">${canSwitch ? '<a href="/credits?tab=features">เปิด / ปิดที่ เครดิต → ฟีเจอร์</a> · ' : ""}Super Admin ของเว็บเปิด / ปิดเองได้เช่นกัน ทุกครั้งถูกบันทึกทั้งใน Center และในเว็บ</p>`;
+    // The switches themselves live on Settings → "ฟีเจอร์" (every site side by side); this page shows the state.
+    const switchHere = `<p class="small muted">${canSwitch ? '<a href="/settings/features">เปิด / ปิดที่ ตั้งค่า → ฟีเจอร์</a> · ' : ""}Super Admin ของเว็บเปิด / ปิดเองได้เช่นกัน ทุกครั้งถูกบันทึกทั้งใน Center และในเว็บ</p>`;
     const channelsHtml = `<div class="card"><h2 style="margin-top:0">เชื่อมต่อ OTA (iCal: Booking.com / Agoda / Airbnb / Vrbo / อื่น ๆ)</h2>
 ${!ch ? `<p class="warn">อ่านสถานะไม่ได้: ${esc(siteError(channels.status, channels.error?.code))}</p>` : `
 <p><strong>ปฏิทิน iCal</strong> — ${ch.ical.enabled ? '<span class="ok">เปิดอยู่</span>' : '<span class="muted">ปิดอยู่</span>'}
@@ -1118,17 +1124,15 @@ ${runsCard}`,
     const tab = creditTab(ctx);
     const pending = views.reduce((acc, v) => acc + (v.res.data?.status.pendingTopups ?? 0), 0);
     const tabLink = (t: CreditTab, label: string) => `<a href="/credits?tab=${t}"${tab === t ? ' aria-current="page"' : ""}>${label}</a>`;
-    const tabs = `<nav class="tabs" aria-label="เครดิต">${tabLink("balance", "ยอดเครดิต")}${tabLink("features", "ฟีเจอร์")}${tabLink("shared", "ค่ากลางและการส่ง")}<a href="/topups">คำขอเติมเครดิต (${pending})</a></nav>`;
-    const body = tab === "features"
-      ? featuresHtml(views, row, multiStay, me.role, await siteSwitches(ctx, me))
-      : tab === "shared"
+    const tabs = `<nav class="tabs" aria-label="เครดิต">${tabLink("balance", "ยอดเครดิต")}${tabLink("shared", "ค่ากลางและการส่ง")}<a href="/topups">คำขอเติมเครดิต (${pending})</a></nav>`;
+    const body = tab === "shared"
         ? `<div class="card">${multiStayCardHtml(multiStay, canEdit, ctx.sites.length)}</div>
 <div class="card">${head}${syncListHtml(views, row)}${importForm}${canEdit && row ? '<form method="post" action="/credits/sync" class="inline"><input type="hidden" name="site" value="all"><button class="plain" type="submit">ส่งค่ากลางให้ทุกเว็บอีกครั้ง</button></form>' : ""}${creditFormHtml(row, canEdit, draft)}</div>`
         : `<div class="card scroll">${siteTableHtml(views, row, canEdit, me.role)}</div>`;
     return html(page({
       title: "เครดิต", user: me, current: "credits", flash,
       body: `<h1>เครดิตการใช้ App — ทุกเว็บ</h1>
-<p class="muted small">ค่ากลางตั้งครั้งเดียวที่นี่แล้วส่งให้ทุกเว็บ (หน้า "จัดการเติมเครดิต → ตั้งค่า" ของแต่ละเว็บเป็นแบบอ่านอย่างเดียว) · แท็บ "ฟีเจอร์" เปิด / ปิดระบบเครดิต Theme จองหลายที่พัก แผนผังที่พัก iCal และ Channex ได้หลายเว็บพร้อมกัน</p>
+<p class="muted small">ค่ากลางตั้งครั้งเดียวที่นี่แล้วส่งให้ทุกเว็บ (หน้า "จัดการเติมเครดิต → ตั้งค่า" ของแต่ละเว็บเป็นแบบอ่านอย่างเดียว) · เปิด / ปิดฟีเจอร์ของแต่ละเว็บอยู่ที่ <a href="/settings/features">ตั้งค่า → ฟีเจอร์</a></p>
 ${tabs}${body}`,
     }), flash?.kind === "error" ? 422 : 200);
   }
@@ -1167,10 +1171,9 @@ ${tabs}${body}`,
   /** Which tab: `?tab=`, else the tab of the form just sent. */
   function creditTab(ctx: Ctx): CreditTab {
     const q = ctx.url.searchParams.get("tab");
-    if (q === "balance" || q === "features" || q === "shared") return q;
+    if (q === "balance" || q === "shared") return q;
     const p = ctx.url.pathname;
     if (ctx.request.method !== "POST") return "balance";
-    if (p === "/credits/features") return "features";
     if (p === "/credits" || p === "/credits/sync" || p === "/credits/import" || p === "/credits/multi-stay") return "shared";
     return "balance";
   }
@@ -1189,9 +1192,9 @@ ${tabs}${body}`,
     const parsed = parseFeatureForm(form, ctx.sites);
     if (!parsed) throw new HttpError(422, "คำสั่งไม่ถูกต้อง");
     const { changes, resend } = parsed;
-    if (!changes.length && !resend) return creditsPage(ctx, me, { kind: "error", text: "ยังไม่ได้เปลี่ยนสวิตช์ใด" });
+    if (!changes.length && !resend) return featuresPage(ctx, me, { kind: "error", text: "ยังไม่ได้เปลี่ยนสวิตช์ใด" });
     const reason = (form.get("reason") ?? "").trim();
-    if (reason.length < 3 || reason.length > 300) return creditsPage(ctx, me, { kind: "error", text: "กรุณาระบุเหตุผล 3–300 ตัวอักษร (สวิตช์ที่กดไว้ยังไม่ถูกบันทึก)" });
+    if (reason.length < 3 || reason.length > 300) return featuresPage(ctx, me, { kind: "error", text: "กรุณาระบุเหตุผล 3–300 ตัวอักษร (สวิตช์ที่กดไว้ยังไม่ถูกบันทึก)" });
     const done: string[] = [];
     const failed: string[] = [];
     const of = (f: FeatureChange["feature"]) => changes.filter((c) => c.feature === f);
@@ -1229,7 +1232,7 @@ ${tabs}${body}`,
       failed.push(...r.failed.map((f) => `${FEATURE_NAME.m}: ${f}`));
     }
     const text = [done.length ? `สำเร็จ ${done.length} รายการ: ${done.join(" · ")}` : "", failed.length ? `ไม่สำเร็จ: ${failed.join(" · ")}` : ""].filter(Boolean).join(" — ");
-    return creditsPage(ctx, me, { kind: failed.length ? "error" : "ok", text });
+    return featuresPage(ctx, me, { kind: failed.length ? "error" : "ok", text });
   }
 
   async function creditQr(ctx: Ctx): Promise<Response> {
@@ -1386,7 +1389,7 @@ ${tabs}${body}`,
     // Every chosen site, and any site that had it before (to switch it off there).
     const only = ctx.sites.filter((x) => state.sites.has(x.slug));
     const done = `${enabled ? "เปิด" : "ปิด"}การคิดเครดิตครั้งเดียวต่อการจอง (${fee} บาท)`;
-    if (!only.length) return creditsPage(ctx, me, { kind: "ok", text: `${done} — ยังไม่ได้เลือกเว็บในแท็บฟีเจอร์` });
+    if (!only.length) return creditsPage(ctx, me, { kind: "ok", text: `${done} — ยังไม่ได้เลือกเว็บในหน้า ตั้งค่า → ฟีเจอร์` });
     return creditsPage(ctx, me, multiStayResult(await sendMultiStay(ctx, me, state, reason, only), done));
   }
 
@@ -1398,6 +1401,25 @@ ${tabs}${body}`,
     const only = slug === "all" ? ctx.sites : ctx.sites.filter((x) => x.slug === slug);
     if (!only.length) throw new HttpError(404, "ไม่พบเว็บนี้");
     return creditsPage(ctx, me, sendResult(await sendCredit(ctx, me, row, "ส่งค่าเครดิตกลางอีกครั้ง", only)));
+  }
+
+  /** The tabs of the Settings page; the LINE tab is the owner's. */
+  function settingsTabs(me: Me, current: "features" | "line"): string {
+    const tab = (href: string, key: string, label: string) => `<a href="${href}"${current === key ? ' aria-current="page"' : ""}>${label}</a>`;
+    return `<nav class="tabs" aria-label="ตั้งค่า">${tab("/settings/features", "features", "ฟีเจอร์")}${me.role === "PLATFORM_OWNER" ? tab("/settings", "line", "แจ้งเตือน LINE") : ""}</nav>`;
+  }
+
+  /** Settings → "ฟีเจอร์": one switch per site and feature, every site side by side. */
+  async function featuresPage(ctx: Ctx, me: Me, flash: { kind: "ok" | "error"; text: string } | null = null): Promise<Response> {
+    const [row, views, multiStay, switches] = await Promise.all([
+      loadCredit(ctx.repo.db), creditViews(ctx, me), loadMultiStay(ctx.repo.db), siteSwitches(ctx, me),
+    ]);
+    return html(page({
+      title: "ฟีเจอร์ · ตั้งค่า", user: me, current: "settings", flash,
+      body: `<h1>ตั้งค่า Center</h1>${settingsTabs(me, "features")}
+<p class="muted small">เปิด / ปิดฟีเจอร์ของแต่ละเว็บ หลายเว็บพร้อมกันด้วยเหตุผลเดียว · Super Admin ของเว็บเปิด / ปิดเองได้เช่นกัน ทุกครั้งถูกบันทึกทั้งใน Center และในเว็บ · ค่าธรรมเนียมจองหลายที่พักตั้งที่ <a href="/credits?tab=shared">เครดิต → ค่ากลางและการส่ง</a></p>
+${featuresHtml(views, row, multiStay, me.role, switches)}`,
+    }), flash?.kind === "error" ? 422 : 200);
   }
 
   async function settingsPage(ctx: Ctx, me: Me, flash: { kind: "ok" | "error"; text: string } | null = null): Promise<Response> {
@@ -1417,7 +1439,7 @@ ${tabs}${body}`,
     const logRows = log.map((l) => `<tr><td class="small">${esc(bkk(l.created_at))}</td><td>${esc(l.site ?? "—")}</td><td>${esc(l.event)}</td><td class="small">${esc(l.message)}</td><td class="small ${l.delivery === "SENT" ? "ok" : l.delivery === "FAILED" ? "bad" : "muted"}">${esc(l.delivery)}${l.error ? ` — ${esc(l.error)}` : ""}</td></tr>`).join("");
     return html(page({
       title: "ตั้งค่า", user: me, current: "settings", flash,
-      body: `<h1>ตั้งค่า Center</h1>
+      body: `<h1>ตั้งค่า Center</h1>${settingsTabs(me, "line")}
 <div class="card"><h2 style="margin-top:0">LINE สำหรับแจ้งเตือนระบบ</h2><p>${botLine}</p>
 <p class="small">Webhook URL (ใส่ใน LINE Developers → Messaging API): <span class="mono">${esc(base)}/line/webhook</span></p>
 <form method="post" action="/settings" class="stack"><h2>ส่งแจ้งเตือนเข้ากลุ่ม</h2>${groupOptions}

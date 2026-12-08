@@ -7,7 +7,7 @@ import { multiStayFor, sameMultiStay, type MultiStayState } from "./multi-stay.t
 import type { SiteResponse } from "./site-client.ts";
 
 /**
- * The "ฟีเจอร์" tab of the Credits page: one switch per site and feature (credit system, Theme whatever the plan,
+ * Settings → "ฟีเจอร์" (formerly a tab of the Credits page): one switch per site and feature (credit system, Theme whatever the plan,
  * one fee per booking with several stays, site plan, iCal, Channex), changed together and saved once with one reason. Plain HTML (no
  * script): a changed switch is outlined by CSS, the server works out what changed from the `was` fields.
  */
@@ -120,7 +120,7 @@ export function featuresHtml(views: SiteCreditView[], row: CenterCreditRow | nul
   const bulk = (f: Feature) => canSwitch
     ? `<div class="bulk"><button class="plain small" type="submit" name="bulk" value="${f}:on">เปิดทุกเว็บ</button> · <button class="plain small" type="submit" name="bulk" value="${f}:off">ปิดทุกเว็บ</button></div>`
     : "";
-  const multiHead = state.enabled ? `คิดครั้งเดียว ${state.feeBaht.toLocaleString("en-US")} บาท/การจอง` : "ค่ากลางปิดอยู่ — เปิดที่แท็บค่ากลาง";
+  const multiHead = state.enabled ? `คิดครั้งเดียว ${state.feeBaht.toLocaleString("en-US")} บาท/การจอง` : "ค่ากลางปิดอยู่ — เปิดที่ เครดิต → ค่ากลาง";
   const table = `<div class="card scroll flush"><table class="features"><thead><tr><th>เว็บ</th>
 <th>ระบบเครดิต<br><span class="sub">เก็บค่าธรรมเนียม App</span>${bulk("c")}</th>
 <th>Theme<br><span class="sub">เมนู Theme สำหรับ STANDARD</span>${bulk("t")}</th>
@@ -130,7 +130,7 @@ export function featuresHtml(views: SiteCreditView[], row: CenterCreditRow | nul
 <th>Channex<br><span class="sub">Channel manager</span>${bulk("x")}</th><th>แพ็กเกจ</th></tr></thead>
 <tbody>${rows || '<tr><td colspan="8" class="muted">ยังไม่มีเว็บ</td></tr>'}</tbody></table></div>`;
   if (!canSwitch) return `${table}<p class="muted small">บทบาทของคุณดูได้อย่างเดียว</p>`;
-  return `<form method="post" action="/credits/features">${table}
+  return `<form method="post" action="/settings/features">${table}
 <div class="savebar"><div><strong>บันทึกการเปลี่ยนแปลง</strong><div class="muted small">สวิตช์ที่เปลี่ยนจะมีกรอบสีส้ม · ส่งให้เฉพาะเว็บที่เปลี่ยน</div></div>
 <label for="f-reason">เหตุผล</label><input id="f-reason" name="reason" required minlength="3" maxlength="300" placeholder="เช่น ปรับตามคำขอเจ้าของเว็บ">
 <button type="reset" class="plain">ล้าง</button><button type="submit">บันทึกและส่งให้เว็บ</button></div></form>`;

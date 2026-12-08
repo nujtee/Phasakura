@@ -51,7 +51,7 @@ export function multiStayCardHtml(state: MultiStayState, canEdit: boolean, siteC
     ? `<span class="ok">เปิด</span> · ${state.feeBaht.toLocaleString("en-US")} บาทต่อการจอง · ใช้กับ ${state.sites.size} จาก ${siteCount} เว็บ`
     : '<span class="muted">ปิด</span> — ทุกเว็บคิดค่าธรรมเนียมรายหลังตามเดิม';
   const form = canEdit ? `<form method="post" action="/credits/multi-stay" class="stack" style="margin-top:.6rem">
-<label class="inline"><input type="checkbox" name="enabled" value="1"${state.enabled ? " checked" : ""}> เปิดใช้ (เฉพาะเว็บที่เลือกในแท็บฟีเจอร์)</label>
+<label class="inline"><input type="checkbox" name="enabled" value="1"${state.enabled ? " checked" : ""}> เปิดใช้ (เฉพาะเว็บที่เลือกใน ตั้งค่า → ฟีเจอร์)</label>
 <label for="ms-fee">ค่าธรรมเนียมต่อการจอง (บาท)</label>
 <input id="ms-fee" name="fee" inputmode="numeric" required pattern="[0-9]{1,6}" value="${esc(String(state.feeBaht))}" style="max-width:8rem">
 <label for="ms-reason">เหตุผล</label>

@@ -1120,7 +1120,7 @@ describe("Center: features only a SUPER_ADMIN switches (site plan, credits)", ()
     // The switches moved to Credits → "ฟีเจอร์": the site page shows the state and links there.
     assert.ok(!page.text.includes('name="landscape" value="on"'));
     assert.ok(!page.text.includes('action="/sites/phasakura/channels"'));
-    assert.match(page.text, /href="\/credits\?tab=features">เปิด \/ ปิดที่ เครดิต → ฟีเจอร์/);
+    assert.match(page.text, /href="\/settings\/features">เปิด \/ ปิดที่ ตั้งค่า → ฟีเจอร์/);
     assert.match(page.text, /ยังไม่มีบัญชีรับเงินเติมเครดิต — ตั้งค่ากลางในเมนู &quot;เครดิต&quot; ก่อน/);
 
     assert.equal((await ctx.req("POST", "/sites/phasakura/features", { cookie: owner, form: { landscape: "on", reason: "" } })).text.includes("กรุณาระบุเหตุผล"), true);
@@ -1377,11 +1377,46 @@ async function addUser(ctx: CenterTest, owner: string, email: string, role: stri
   return ctx.enroll(set.cookie!);
 }
 
+describe("Center: ฟีเจอร์ lives under ตั้งค่า", () => {
+  it("every role reaches it from the menu; the LINE tab stays the owner's; old addresses lead there", async () => {
+    const ctx = await setup();
+    const owner = await ctx.ownerSession();
+    const ops = await addUser(ctx, owner, "ops@phasakura.com", "OPERATOR");
+    const help = await addUser(ctx, owner, "help@phasakura.com", "SUPPORT_READONLY");
+
+    const mine = await ctx.req("GET", "/settings/features", { cookie: owner });
+    assert.equal(mine.status, 200);
+    assert.match(mine.text, /<a href="\/settings\/features" aria-current="page">ฟีเจอร์<\/a><a href="\/settings">แจ้งเตือน LINE<\/a>/);
+    assert.match(mine.text, /<form method="post" action="\/settings\/features">/);
+    assert.match((await ctx.req("GET", "/settings", { cookie: owner })).text, /<a href="\/settings" aria-current="page">แจ้งเตือน LINE/);
+
+    const credits = await ctx.req("GET", "/credits", { cookie: owner });
+    assert.ok(!credits.text.includes("?tab=features"), "no ฟีเจอร์ tab on Credits any more");
+    assert.match(credits.text, /href="\/settings\/features">ตั้งค่า → ฟีเจอร์/);
+    const old = await ctx.req("GET", "/credits?tab=features", { cookie: owner });
+    assert.equal(old.status, 303);
+    assert.equal(old.headers.get("location"), "/settings/features");
+
+    for (const cookie of [ops, help]) {
+      const p = await ctx.req("GET", "/settings/features", { cookie });
+      assert.equal(p.status, 200);
+      assert.match(p.text, /<a href="\/settings" aria-current="page">ตั้งค่า<\/a>/, "ตั้งค่า in everyone's menu");
+      assert.ok(!p.text.includes("แจ้งเตือน LINE"), "the LINE tab is the owner's");
+      const line = await ctx.req("GET", "/settings", { cookie });
+      assert.equal(line.status, 303);
+      assert.equal(line.headers.get("location"), "/settings/features");
+      assert.equal((await ctx.req("POST", "/settings", { cookie, form: { line_group_id: "" } })).status, 403);
+    }
+    assert.ok(!(await ctx.req("GET", "/settings/features", { cookie: help })).text.includes('action="/settings/features"'), "read-only: no form");
+    assert.equal((await ctx.req("POST", "/settings/features", { cookie: help, form: { reason: "xxx" } })).status, 403);
+  });
+});
+
 describe("Center: site plan, iCal and Channex switched from the ฟีเจอร์ tab", () => {
   it("shows each site's state, switches them with one reason, audits both sides; Channex needs its key", async () => {
     const ctx = await setup();
     const owner = await ctx.ownerSession();
-    const tab = await ctx.req("GET", "/credits?tab=features", { cookie: owner });
+    const tab = await ctx.req("GET", "/settings/features", { cookie: owner });
     assert.equal(tab.status, 200);
     assert.match(tab.text, /แผนผังที่พัก<br>/);
     assert.match(tab.text, /name="l\.phasakura" value="1" data-was="0">/);
@@ -1427,7 +1462,7 @@ describe("Center: credits switched on / off per site from the credits page", () 
   it("the features tab switches credits; a site without a payee gets the shared settings first; off again; reason required", async () => {
     const ctx = await setup();
     const owner = await ctx.ownerSession();
-    const before = await ctx.req("GET", "/credits?tab=features", { cookie: owner });
+    const before = await ctx.req("GET", "/settings/features", { cookie: owner });
     assert.match(before.text, /name="c\.phasakura" value="1" data-was="0" disabled/, "nothing to send yet");
     assert.match(before.text, /ยังไม่มีบัญชีรับเงินเติมเครดิต/);
     assert.match((await features(ctx, owner, { c: 1 }, "เริ่มเก็บค่าธรรมเนียม")).text, /ยังไม่มีบัญชีรับเงินเติมเครดิต/);
@@ -1437,7 +1472,7 @@ describe("Center: credits switched on / off per site from the credits page", () 
     ctx.setSiteDown(true);
     await ctx.req("POST", "/credits", { cookie: owner, multipart: multipart(FORM) });
     ctx.setSiteDown(false);
-    const page = await ctx.req("GET", "/credits?tab=features", { cookie: owner });
+    const page = await ctx.req("GET", "/settings/features", { cookie: owner });
     assert.match(page.text, /เปิดแล้วจะส่งค่ากลางให้ก่อน/);
     assert.match(page.text, /name="c\.phasakura" value="1" data-was="0">/);
 
@@ -1470,7 +1505,7 @@ describe("Center: credits switched on / off per site from the credits page", () 
     ctx.setSiteDown(true);
     await ctx.req("POST", "/credits", { cookie: owner, multipart: multipart(FORM) });
     ctx.setSiteDown(false);
-    const opsPage = await ctx.req("GET", "/credits?tab=features", { cookie: ops });
+    const opsPage = await ctx.req("GET", "/settings/features", { cookie: ops });
     assert.match(opsPage.text, /ยังไม่มีบัญชีรับเงินเติมเครดิต/);
     assert.match(opsPage.text, /name="c\.phasakura" value="1" data-was="0" disabled/);
     assert.match((await features(ctx, ops, { c: 1 }, "เปิดให้ลูกค้า")).text, /ให้เจ้าของแพลตฟอร์มส่งค่ากลาง/);
@@ -1481,8 +1516,8 @@ describe("Center: credits switched on / off per site from the credits page", () 
     assert.match(on.text, /เปิดระบบเครดิตของ Phasakura แล้ว/);
     assert.equal(enabled(ctx), 1);
 
-    const read = await ctx.req("GET", "/credits?tab=features", { cookie: help });
-    assert.ok(!read.text.includes('action="/credits/features"'));
+    const read = await ctx.req("GET", "/settings/features", { cookie: help });
+    assert.ok(!read.text.includes('action="/settings/features"'));
     assert.match(read.text, /ดูได้อย่างเดียว/);
     assert.equal((await features(ctx, help, { c: 0 }, "xxx", { c: 1 })).status, 403);
   });
@@ -1494,7 +1529,7 @@ describe("credits: Theme whatever the plan (site migration 0065)", () => {
   it("the features tab shows Theme per site and opens / closes it with a reason, with others at once; SUPPORT only reads", async () => {
     const ctx = await setup();
     const owner = await ctx.ownerSession();
-    const page = await ctx.req("GET", "/credits?tab=features", { cookie: owner });
+    const page = await ctx.req("GET", "/settings/features", { cookie: owner });
     assert.match(page.text, /Theme<br>/);
     assert.match(page.text, /name="t\.phasakura"/);
     const on = await features(ctx, owner, { t: 1, m: 1 }, "ให้ Manager แก้ธีมได้");
@@ -1512,7 +1547,7 @@ describe("credits: Theme whatever the plan (site migration 0065)", () => {
     assert.equal(unlocked(ctx), 1);
 
     const help = await addUser(ctx, owner, "help@phasakura.com", "SUPPORT_READONLY");
-    assert.ok(!(await ctx.req("GET", "/credits?tab=features", { cookie: help })).text.includes('action="/credits/features"'));
+    assert.ok(!(await ctx.req("GET", "/settings/features", { cookie: help })).text.includes('action="/settings/features"'));
     assert.equal((await features(ctx, help, { t: 0 }, "xxx", { t: 1 })).status, 403);
   });
 });
@@ -1526,7 +1561,7 @@ describe("credits: one app fee per booking with several stays (Center migration 
     const owner = await ctx.ownerSession();
     const page = await ctx.req("GET", "/credits?tab=shared", { cookie: owner });
     assert.match(page.text, /จองหลายที่พัก คิดเครดิตครั้งเดียว/);
-    assert.match((await ctx.req("GET", "/credits?tab=features", { cookie: owner })).text, /ค่ากลางปิดอยู่ — เปิดที่แท็บค่ากลาง/);
+    assert.match((await ctx.req("GET", "/settings/features", { cookie: owner })).text, /ค่ากลางปิดอยู่ — เปิดที่ เครดิต → ค่ากลาง/);
 
     // Chosen while the centre-wide switch is off: sent as off.
     const chosen = await features(ctx, owner, { m: 1 }, "ลูกค้าจองหลายหลัง");
@@ -1543,7 +1578,7 @@ describe("credits: one app fee per booking with several stays (Center migration 
 
     // The site reports something else (changed meanwhile): the table offers a re-send.
     ctx.site.db.run("UPDATE credit_settings SET multi_stay_flat = 0 WHERE id = 1");
-    const differs = await ctx.req("GET", "/credits?tab=features", { cookie: owner });
+    const differs = await ctx.req("GET", "/settings/features", { cookie: owner });
     assert.match(differs.text, /เว็บรายงาน: ปิด/);
     assert.match(differs.text, /name="resend" value="m\.phasakura"/);
     const again = await ctx.req("POST", "/credits/features", { cookie: owner, form: { ...fields({}, { m: 1 }), resend: "m.phasakura", reason: "ส่งให้ตรงกัน" } });
@@ -1567,8 +1602,8 @@ describe("credits: one app fee per booking with several stays (Center migration 
     const on = await features(ctx, ops, { m: 1 }, "ลูกค้าจองหลายหลัง");
     assert.match(on.text, /สำเร็จ 1 รายการ: เลือก Phasakura ในจองหลายที่พัก/);
     assert.deepEqual(flat(ctx), { on: 1, fee: 20 });
-    const read = await ctx.req("GET", "/credits?tab=features", { cookie: help });
-    assert.ok(!read.text.includes('action="/credits/features"'));
+    const read = await ctx.req("GET", "/settings/features", { cookie: help });
+    assert.ok(!read.text.includes('action="/settings/features"'));
     assert.equal((await features(ctx, help, { m: 0 }, "xxx", { m: 1 })).status, 403);
   });
 });
