@@ -257,7 +257,7 @@ export function creditPayeeNote(row: CenterCreditRow | null, me: { role: string 
   return me.role === "PLATFORM_OWNER" ? "ยังไม่ได้รับค่ากลาง — กดเปิดแล้วระบบจะส่งค่ากลางให้ก่อน" : 'ยังไม่ได้รับค่ากลาง — ให้เจ้าของแพลตฟอร์มส่งจากเมนู "เครดิต" ก่อน';
 }
 
-/** The "ยอดเครดิต" tab: what each site reports (switches are on the "ฟีเจอร์" tab). */
+/** The "ยอดเครดิต" tab: what each site reports (switches are on Settings → "ฟีเจอร์"). */
 export function siteTableHtml(views: SiteCreditView[], row: CenterCreditRow | null, canEdit: boolean, role: string): string {
   const rows = views.map(({ site, res, sync }) => {
     const d = res.status === 200 ? res.data : undefined;
@@ -277,7 +277,7 @@ export function siteTableHtml(views: SiteCreditView[], row: CenterCreditRow | nu
   }).join("");
   return `<table><thead><tr><th>เว็บ</th><th>ระบบเครดิต</th><th class="num">คงเหลือ</th><th>แพ็กเกจ</th><th>คำขอเติมรอตรวจ</th><th>ค่ากลาง</th></tr></thead>
 <tbody>${rows || '<tr><td colspan="6" class="muted">ยังไม่มีเว็บ</td></tr>'}</tbody></table>
-<p class="muted small">ยอดและคำขอเติมอ่านจากเว็บทุกครั้งที่เปิดหน้านี้ · เปิด / ปิดระบบเครดิต, Theme และจองหลายที่พัก อยู่ที่แท็บ "ฟีเจอร์"</p>`;
+<p class="muted small">ยอดและคำขอเติมอ่านจากเว็บทุกครั้งที่เปิดหน้านี้ · เปิด / ปิดระบบเครดิต, Theme และจองหลายที่พัก อยู่ที่ <a href="/settings/features">ตั้งค่า → ฟีเจอร์</a></p>`;
 }
 
 const PILL: Record<CreditState, string> = { OFF: "off", NORMAL: "good", LOW: "low", EMPTY: "empty" };
