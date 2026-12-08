@@ -568,7 +568,8 @@ function depositLines(f: LineFormatter, b: MsgBooking, paid: boolean): string[] 
   if (!b.depositSatang) return [];
   return [
     `${paid ? f.t.depositPaid : f.t.depositOnline}: ${f.money(b.depositSatang)}`,
-    `${f.t.balanceAtCheckIn}: ${f.money(stillDue(b))}`,
+    // Before the deposit is paid (nothing received yet) the balance is what is left once it is: total − deposit.
+    `${f.t.balanceAtCheckIn}: ${f.money(paid ? stillDue(b) : Math.max(0, b.totalSatang - b.depositSatang))}`,
   ];
 }
 

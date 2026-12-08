@@ -224,6 +224,10 @@ describe("deposit booking: half now, the rest at check-in", () => {
     assert.match(th, /คงเหลือ ชำระวันเช็กอิน: ฿3,500/);
     const en = newBookingText(new LineFormatter("en"), { ...b, bookingStatus: "PENDING", paymentStatus: "UNPAID" }, null);
     assert.match(en, /Deposit \(paid online\): ฿4,100/);
+    // Not paid yet (nothing received): the balance is total − deposit, not the whole total.
+    const unpaid = newBookingText(new LineFormatter("th"), { ...b, bookingStatus: "PENDING", paymentStatus: "UNPAID", paidSatang: 0 }, null);
+    assert.match(unpaid, /คงเหลือ ชำระวันเช็กอิน: ฿3,500/);
+    assert.doesNotMatch(unpaid, /คงเหลือ ชำระวันเช็กอิน: ฿7,600/);
     assert.doesNotMatch(guestConfirmedText(new LineFormatter("th"), { ...b, depositSatang: null }, { siteName: null, link: null }), /มัดจำ/);
   });
 });
