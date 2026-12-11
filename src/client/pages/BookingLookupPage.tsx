@@ -236,7 +236,7 @@ export function BookingLookupPage() {
             <PaymentInstructions payment={booking.paymentInstructions} expiresAt={booking.expiresAt} bookingCode={booking.bookingCode}
               laterSatang={booking.totalSatang - booking.paymentInstructions.amountDueSatang} phone={phone.trim()}
               slip={(channel) => (
-                <SlipUpload bookingCode={booking.bookingCode} phone={phone.trim()} channel={channel}
+                <SlipUpload bookingCode={booking.bookingCode} phone={phone.trim()} channel={channel} required={bt.slipRequiredBooking}
                   onDone={(r) => { paymentSubmittedEvent(r.booking); setBooking(r.booking); }} />
               )} />
           ) : booking.expiresAt && <p className="notice" role="note">{fill(bt.holdUntil, { time: timeText(booking.expiresAt) })}</p>}

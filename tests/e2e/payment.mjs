@@ -149,7 +149,17 @@ await check("guest (mobile, TH): booking flow ends on the payment step; PromptPa
 });
 
 await check("guest attaches the slip (bank transfer) → waiting for staff (Manual approve)", async () => {
+  // The slip box says the booking is complete only once the slip is in, and shows the chosen picture.
+  const slip = pg.locator(".slip");
+  await slip.getByText("โอนเงินแล้ว ต้องแนบสลิปที่นี่").waitFor();
+  await slip.getByText(/การจองจะสมบูรณ์เมื่อแนบสลิปแล้วเท่านั้น/).waitFor();
+  await pg.getByText(/อย่าลืมแนบสลิปด้านล่าง/).waitFor();
+  await slip.getByText("แตะเพื่อเลือกรูปสลิป").waitFor();
+  await slip.screenshot({ path: `${SHOTS}/pay-slip-box.png` });
   await pg.locator(".slip input[type=file]").setInputFiles(`${FIXTURES}/g1.png`);
+  await slip.locator(".slip__preview").waitFor();
+  await slip.getByText("เปลี่ยนรูปสลิป").waitFor();
+  await slip.screenshot({ path: `${SHOTS}/pay-slip-chosen.png` });
   await pg.getByRole("button", { name: "ส่งสลิป" }).click();
   await pg.getByText("ได้รับสลิปแล้ว — รอการตรวจสอบจาก admin", { exact: false }).waitFor();
   // The status says it waits for admin, not for payment.
