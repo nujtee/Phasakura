@@ -1312,37 +1312,120 @@ button.button--secondary {
   }
 }
 
-/* ---------- Slip upload ---------- */
+/* ---------- Slip upload: the step that completes a transfer, made hard to miss ---------- */
 .slip {
   display: grid;
-  gap: 8px;
-  margin-top: 16px;
-  padding-top: 16px;
-  border-top: 1px dashed var(--color-border);
+  gap: 12px;
+  margin-top: 20px;
+  padding: 18px;
+  border: 2px solid var(--color-primary);
+  border-radius: var(--radius-md, 12px);
+  background: color-mix(in srgb, var(--color-primary) 7%, var(--color-surface));
+}
+
+.slip__head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.slip__icon {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: var(--color-primary);
+  color: var(--color-primary-contrast, #fff);
 }
 
 .slip__title {
-  font-size: 1rem;
+  font-size: 1.25rem;
   margin: 0;
+}
+
+.slip__required {
+  margin: 0;
+  padding: 10px 12px;
+  border-left: 4px solid var(--color-warning);
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--color-warning) 12%, var(--color-surface));
+  line-height: 1.5;
+}
+
+.slip__required strong {
+  color: var(--color-warning);
 }
 
 .slip__pick {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
-  gap: 10px;
+  gap: 14px;
+  min-height: 88px;
+  padding: 14px;
+  border: 2px dashed var(--color-primary);
+  border-radius: var(--radius-md, 12px);
+  background: var(--color-surface);
   cursor: pointer;
 }
 
-.slip__pick:focus-within .button {
-  outline: 2px solid var(--color-primary);
+.slip__pick:hover {
+  background: color-mix(in srgb, var(--color-primary) 5%, var(--color-surface));
+}
+
+.slip__pick:focus-within {
+  outline: 3px solid var(--color-primary);
   outline-offset: 2px;
+}
+
+.slip__pick--chosen {
+  border-style: solid;
+}
+
+.slip__plus {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 52px;
+  height: 52px;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--color-primary) 14%, var(--color-surface));
+  color: var(--color-primary);
+  font-size: 2rem;
+  line-height: 1;
+}
+
+.slip__preview {
+  flex: none;
+  width: 52px;
+  height: 72px;
+  object-fit: cover;
+  border-radius: 8px;
+  border: 1px solid var(--color-border);
+}
+
+.slip__pick-text {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.slip__pick-label {
+  font-weight: 700;
+  color: var(--color-primary);
 }
 
 .slip__name {
   font-size: 0.875rem;
   color: var(--color-muted);
   overflow-wrap: anywhere;
+}
+
+.slip__send {
+  width: 100%;
+  min-height: 52px;
+  font-size: 1.0625rem;
 }
 
 .notice--ok {
