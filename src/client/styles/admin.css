@@ -4359,3 +4359,194 @@
   .bkl tbody tr.bkl__row { grid-template-areas: "code status" "guest total" "stay stay" "item item"; }
   .bkl__item { text-align: left; }
 }
+
+/* ---------- Dashboard: modern look (scoped to .dash) ---------- */
+.dash {
+  --dash-radius: 18px;
+  --dash-shadow: 0 1px 2px rgb(15 23 20 / 0.05), 0 10px 28px -14px rgb(15 23 20 / 0.22);
+  --dash-shadow-hover: 0 2px 4px rgb(15 23 20 / 0.06), 0 18px 36px -16px rgb(15 23 20 / 0.32);
+  --dash-tint: color-mix(in srgb, var(--color-primary) 7%, var(--color-surface));
+}
+
+/* Greeting banner in the site's own colour, with soft light spots for depth. */
+.dash .dash-hero {
+  position: relative;
+  overflow: hidden;
+  margin-bottom: 20px;
+  padding: 26px 28px;
+  border-radius: calc(var(--dash-radius) + 4px);
+  color: var(--color-primary-contrast);
+  background:
+    radial-gradient(120% 140% at 100% 0%, rgb(255 255 255 / 0.18) 0%, transparent 45%),
+    radial-gradient(80% 120% at 0% 100%, rgb(0 0 0 / 0.22) 0%, transparent 60%),
+    linear-gradient(135deg, var(--color-primary), color-mix(in srgb, var(--color-primary) 62%, #000));
+  box-shadow: 0 18px 40px -22px color-mix(in srgb, var(--color-primary) 80%, #000);
+}
+.dash .dash-hero::after {
+  content: "";
+  position: absolute;
+  right: -40px;
+  bottom: -60px;
+  width: 220px;
+  height: 220px;
+  border-radius: 50%;
+  border: 1px solid rgb(255 255 255 / 0.16);
+  box-shadow: 0 0 0 28px rgb(255 255 255 / 0.04), 0 0 0 56px rgb(255 255 255 / 0.03);
+  pointer-events: none;
+}
+.dash .dash-hero .adm-h1 { color: inherit; margin: 0; letter-spacing: -0.01em; }
+.dash-hero__date {
+  display: inline-block;
+  margin: 10px 0 0;
+  padding: 4px 12px;
+  border-radius: 999px;
+  font-size: 0.875rem;
+  background: rgb(255 255 255 / 0.14);
+  border: 1px solid rgb(255 255 255 / 0.2);
+  backdrop-filter: blur(6px);
+}
+
+/* Tiles: soft surface, layered shadow, icon chip, big figure. */
+.dash .adm-kpis { gap: 14px; margin: 0 0 20px; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); }
+.dash .adm-kpi {
+  position: relative;
+  padding: 16px 18px;
+  border-radius: var(--dash-radius);
+  border: 1px solid color-mix(in srgb, var(--color-border) 70%, transparent);
+  background: linear-gradient(180deg, var(--color-surface) 0%, var(--dash-tint) 100%);
+  box-shadow: var(--dash-shadow);
+  transition: transform var(--transition-fast, 0.15s) ease, box-shadow var(--transition-fast, 0.15s) ease;
+}
+.dash .adm-kpi--toggle { padding: 0; }
+.dash .adm-kpi__button { padding: 16px 18px; border-radius: var(--dash-radius); }
+.dash .adm-kpi--link:hover, .dash .adm-kpi--toggle:hover { transform: translateY(-2px); box-shadow: var(--dash-shadow-hover); }
+.dash .adm-kpi__link:hover .adm-kpi__value { text-decoration: none; }
+.dash .adm-kpi--link::after {
+  content: "→";
+  position: absolute;
+  top: 22px;
+  right: 18px;
+  color: var(--color-muted);
+  font-size: 0.95rem;
+  transition: transform var(--transition-fast, 0.15s) ease, color var(--transition-fast, 0.15s) ease;
+}
+.dash .adm-kpi--link:hover::after { transform: translateX(3px); color: var(--color-primary); }
+/* Icon chip on top, the label under it: short tiles never squeeze the label beside the icon. */
+.dash .adm-kpi__label {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+  font-weight: 600;
+  color: var(--color-muted);
+}
+.adm-kpi__icon {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 11px;
+  color: var(--color-primary);
+  background: color-mix(in srgb, var(--color-primary) 12%, var(--color-surface));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--color-primary) 18%, transparent);
+}
+.dash .adm-kpi__value {
+  margin-top: 6px;
+  font-size: 2rem;
+  font-weight: 700;
+  line-height: 1.1;
+  letter-spacing: -0.02em;
+}
+.dash .adm-kpi__sub { margin-top: 6px; }
+.dash .adm-kpi--warn {
+  border-color: color-mix(in srgb, var(--color-warning) 45%, var(--color-border));
+  background: linear-gradient(180deg, var(--color-surface) 0%, color-mix(in srgb, var(--color-warning) 9%, var(--color-surface)) 100%);
+}
+.dash .adm-kpi--warn .adm-kpi__icon {
+  color: var(--color-warning);
+  background: color-mix(in srgb, var(--color-warning) 14%, var(--color-surface));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--color-warning) 25%, transparent);
+}
+.dash .adm-kpi--warn .adm-kpi__value { color: var(--color-warning); }
+.dash .adm-kpi--open { border-color: var(--color-primary); }
+.dash .adm-kpi__chevron { top: 24px; right: 18px; }
+.dash .adm-kpis--small .adm-kpi { padding: 14px 16px; }
+.dash .adm-kpis--small .adm-kpi__value { font-size: 1.4rem; margin-top: 6px; }
+
+/* Cards. */
+.dash .adm-card {
+  border-radius: calc(var(--dash-radius) + 2px);
+  border: 1px solid color-mix(in srgb, var(--color-border) 70%, transparent);
+  box-shadow: var(--dash-shadow);
+  padding: 24px;
+  margin: 0 0 20px;
+}
+.dash .adm-card .adm-h2 { letter-spacing: -0.01em; }
+.dash .adm-grid2--gap { gap: 0 20px; }
+
+/* Revenue: today and this month as two panels; the month total is the headline. */
+.dash .adm-revenue { gap: 16px; margin: 16px 0 24px; }
+.dash .adm-revenue__col {
+  padding: 16px 18px;
+  border-radius: var(--dash-radius);
+  background: color-mix(in srgb, var(--color-border) 22%, var(--color-surface));
+  border: 1px solid color-mix(in srgb, var(--color-border) 60%, transparent);
+}
+.dash .adm-revenue__col--month {
+  background:
+    radial-gradient(100% 120% at 100% 0%, color-mix(in srgb, var(--color-primary) 14%, transparent) 0%, transparent 60%),
+    color-mix(in srgb, var(--color-primary) 6%, var(--color-surface));
+  border-color: color-mix(in srgb, var(--color-primary) 28%, var(--color-border));
+}
+.dash .adm-revenue__col dt { margin: 0 0 8px; }
+.dash .adm-revenue__total { margin-top: 10px !important; padding-top: 10px; align-items: baseline; }
+.dash .adm-revenue__total strong { font-size: 1.6rem; letter-spacing: -0.02em; color: var(--color-heading); }
+.dash .adm-revenue__col--month .adm-revenue__total strong { color: var(--color-primary); }
+
+/* 14-day chart: faint guide lines, gradient bars, today and the best day marked. */
+.dash .adm-trend {
+  height: 200px;
+  gap: 8px;
+  padding: 12px 4px 0;
+  background-image: repeating-linear-gradient(to top, color-mix(in srgb, var(--color-border) 70%, transparent) 0 1px, transparent 1px 25%);
+  background-size: 100% calc(100% - 1.5rem);
+  background-repeat: no-repeat;
+}
+.dash .adm-trend__bar {
+  border-radius: 8px 8px 3px 3px;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--color-primary) 55%, var(--color-surface)), color-mix(in srgb, var(--color-primary) 80%, var(--color-surface)));
+  transition: filter var(--transition-fast, 0.15s) ease;
+}
+.dash .adm-trend__col:hover .adm-trend__bar { filter: brightness(1.08) saturate(1.1); }
+.dash .adm-trend__col--today .adm-trend__bar,
+.dash .adm-trend__col--peak .adm-trend__bar {
+  background: linear-gradient(180deg, var(--color-primary), color-mix(in srgb, var(--color-primary) 70%, #000));
+  box-shadow: 0 8px 18px -10px var(--color-primary);
+}
+.dash .adm-trend__n { color: var(--color-muted); }
+.dash .adm-trend__col--today .adm-trend__n, .dash .adm-trend__col--peak .adm-trend__n { color: var(--color-heading); }
+.dash .adm-trend__label { margin-top: 6px; }
+.dash .adm-trend__col--today .adm-trend__label { color: var(--color-primary); font-weight: 700; }
+
+/* Arrivals / departures. */
+.dash .adm-staylist li { padding: 12px 14px; margin-top: 8px; border: 1px solid color-mix(in srgb, var(--color-border) 70%, transparent); border-radius: 14px; background: var(--dash-tint); }
+.dash .adm-tablewrap { border-radius: 14px; }
+
+@media (max-width: 640px) {
+  .dash .dash-hero { padding: 20px; }
+  .dash .adm-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .dash .adm-kpi { padding: 14px; }
+  .dash .adm-kpi__value { font-size: 1.6rem; }
+  .dash .adm-kpi__icon { width: 30px; height: 30px; border-radius: 10px; }
+  .dash .adm-card { padding: 18px; }
+  .dash .adm-trend { gap: 3px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .dash .adm-kpi, .dash .adm-kpi--link::after, .dash .adm-trend__bar { transition: none; }
+  .dash .adm-kpi--link:hover, .dash .adm-kpi--toggle:hover { transform: none; }
+}
+/* The 12 headline tiles line up as 3 even rows of 4 from tablet width up. */
+@media (min-width: 760px) {
+  .dash > .adm-kpis:not(.adm-kpis--small) { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
