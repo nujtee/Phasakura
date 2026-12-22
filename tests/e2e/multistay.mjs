@@ -119,6 +119,14 @@ await check("admin: staff correct the guest's name, phone, e-mail and LINE ID", 
 await check("admin: the booking lists its stays; cancelling the VIP tent alone gives a new total", async () => {
   await pa.goto(`${BASE}/en/admin/bookings`);
   await pa.locator("tr", { hasText: CODE }).getByText(/House 01.*\+.*House 02.*\+.*VIP-01.*\+/).waitFor();
+  // Each row says when it was booked (Thai time); on a tablet the rows become cards.
+  await pa.locator("tr", { hasText: CODE }).locator(".bkl__booked time").waitFor();
+  const size = pa.viewportSize();
+  await pa.setViewportSize({ width: 820, height: 1100 });
+  await pa.goto(`${BASE}/th/admin/bookings`);
+  await pa.locator("tr", { hasText: CODE }).getByText("จองเมื่อ").waitFor();
+  await pa.screenshot({ path: `${SHOTS}/multistay-bookings-tablet.png`, fullPage: true });
+  if (size) await pa.setViewportSize(size);
   await pa.goto(`${BASE}/en/admin/bookings/${CODE}`);
   await pa.getByRole("heading", { name: "Stays in this booking (4)" }).waitFor();
   const before = (await (await req.get(`${BASE}/api/admin/bookings/${CODE}`)).json()).data;

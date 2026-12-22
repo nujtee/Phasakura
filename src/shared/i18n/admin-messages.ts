@@ -316,7 +316,7 @@ const th = {
   bk: {
     title: "การจอง", searchPlaceholder: "Booking ID, เบอร์โทร หรือชื่อ", allStatuses: "ทุกสถานะ", dueOnly: "เฉพาะที่ค้างรับตอนเช็กอิน", stayFrom: "เข้าพักตั้งแต่", stayTo: "ถึง",
     code: "Booking ID", guest: "ผู้จอง", stay: "วันเข้าพัก", item: "ที่พัก", total: "ยอดรวม", status: "สถานะ", payment: "การชำระเงิน",
-    created: "สร้างเมื่อ", expires: "หมดเวลาจองชั่วคราว", empty: "ไม่พบการจอง", back: "กลับไปรายการจอง",
+    created: "สร้างเมื่อ", bookedAt: "จองเมื่อ", expires: "หมดเวลาจองชั่วคราว", empty: "ไม่พบการจอง", back: "กลับไปรายการจอง",
     sPENDING: "รอชำระเงิน", sCONFIRMED: "ยืนยันแล้ว", sCHECKED_IN: "เช็กอินแล้ว", sCHECKED_OUT: "เช็กเอาต์แล้ว",
     sCANCELLED: "ยกเลิก", sEXPIRED: "หมดเวลา", sNO_SHOW: "ไม่มาเข้าพัก",
     pUNPAID: "ยังไม่ชำระ", pPENDING_VERIFICATION: "รอตรวจสลิป", pVERIFIED: "ตรวจแล้ว", pPAID: "ชำระแล้ว", pREJECTED: "ถูกปฏิเสธ", pREFUNDED: "คืนเงินแล้ว",
@@ -727,7 +727,7 @@ const en: AdminMessages = {
   bk: {
     title: "Bookings", searchPlaceholder: "Booking ID, phone or name", allStatuses: "All statuses", dueOnly: "Only those still owing at check-in", stayFrom: "Staying from", stayTo: "to",
     code: "Booking ID", guest: "Guest", stay: "Stay", item: "Accommodation", total: "Total", status: "Status", payment: "Payment",
-    created: "Created", expires: "Hold expires", empty: "No bookings found", back: "Back to bookings",
+    created: "Created", bookedAt: "Booked", expires: "Hold expires", empty: "No bookings found", back: "Back to bookings",
     sPENDING: "Awaiting payment", sCONFIRMED: "Confirmed", sCHECKED_IN: "Checked in", sCHECKED_OUT: "Checked out",
     sCANCELLED: "Cancelled", sEXPIRED: "Expired", sNO_SHOW: "No-show",
     pUNPAID: "Unpaid", pPENDING_VERIFICATION: "Slip pending", pVERIFIED: "Verified", pPAID: "Paid", pREJECTED: "Rejected", pREFUNDED: "Refunded",
@@ -1113,7 +1113,7 @@ const zhCN: AdminMessages = {
   bk: {
     title: "预订", searchPlaceholder: "预订编号、电话或姓名", allStatuses: "全部状态", dueOnly: "仅显示入住时待收余款的预订", stayFrom: "入住自", stayTo: "至",
     code: "预订编号", guest: "预订人", stay: "入住日期", item: "住宿", total: "总额", status: "状态", payment: "付款",
-    created: "创建时间", expires: "保留截止", empty: "未找到预订", back: "返回预订列表",
+    created: "创建时间", bookedAt: "预订于", expires: "保留截止", empty: "未找到预订", back: "返回预订列表",
     sPENDING: "待付款", sCONFIRMED: "已确认", sCHECKED_IN: "已入住", sCHECKED_OUT: "已退房",
     sCANCELLED: "已取消", sEXPIRED: "已过期", sNO_SHOW: "未到店",
     pUNPAID: "未付款", pPENDING_VERIFICATION: "待核对凭证", pVERIFIED: "已核对", pPAID: "已付款", pREJECTED: "已拒绝", pREFUNDED: "已退款",
