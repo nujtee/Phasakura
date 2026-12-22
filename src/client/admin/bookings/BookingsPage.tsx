@@ -6,7 +6,7 @@ import { Link } from "../../router/Router.tsx";
 import { useAdmin } from "../AdminContext.tsx";
 import { Alert, Button } from "../ui.tsx";
 import { useCursorList } from "../useCursorList.ts";
-import { BookingStatusBadge, staysText, useStayDate } from "./shared.tsx";
+import { BookingStatusBadge, PaymentBadge, staysText, useBookedAt, useStayRange } from "./shared.tsx";
 import { StayButtons } from "./StayButtons.tsx";
 
 const PAYMENTS: PaymentStatus[] = ["UNPAID", "PENDING_VERIFICATION", "VERIFIED", "PAID", "REJECTED", "REFUNDED"];
@@ -14,7 +14,8 @@ const STATUSES: BookingStatus[] = ["PENDING", "CONFIRMED", "CHECKED_IN", "CHECKE
 
 export function BookingsPage() {
   const { t, href, locale } = useAdmin();
-  const stayDate = useStayDate();
+  const stayRange = useStayRange();
+  const bookedAt = useBookedAt();
   const [status, setStatus] = useState<string>("");
   // Deep links from the dashboard, e.g. ?payment=UNPAID (allow-listed values only).
   const initialPayment = (() => {
@@ -50,7 +51,7 @@ export function BookingsPage() {
         <h1 className="adm-h1">{t.bk.title}</h1>
       </div>
 
-      <form role="search" className="adm-filters" onSubmit={apply}>
+      <form role="search" className="adm-filters adm-filters--panel" onSubmit={apply}>
         <label className="adm-filter">
           <span>{t.bk.status}</span>
           <select value={status} onChange={(e) => setStatus(e.target.value)}>
@@ -87,7 +88,7 @@ export function BookingsPage() {
       {error && <Alert kind="error">{error}</Alert>}
       {stayMsg && <Alert kind="success">{stayMsg}</Alert>}
       <div className="adm-tablewrap">
-        <table className="adm-table">
+        <table className="adm-table bkl">
           <thead>
             <tr>
               <th scope="col">{t.bk.code}</th>
@@ -99,33 +100,38 @@ export function BookingsPage() {
             </tr>
           </thead>
           <tbody>
-            {!loading && items.length === 0 && <tr><td colSpan={6} className="adm-table__empty">{t.bk.empty}</td></tr>}
+            {!loading && items.length === 0 && <tr className="bkl__none"><td colSpan={6} className="adm-table__empty">{t.bk.empty}</td></tr>}
             {items.map((b) => (
-              <tr key={b.id}>
-                <td><Link to={href("bookings", b.bookingCode)} className="adm-table__primary adm-mono">{b.bookingCode}</Link></td>
-                <td>
-                  {b.customerName}
+              <tr key={b.id} className={`bkl__row bkl__row--${b.status.toLowerCase()}`}>
+                <td className="bkl__code">
+                  <Link to={href("bookings", b.bookingCode)} className="adm-table__primary adm-mono">{b.bookingCode}</Link>
+                  <div className="bkl__booked"><span>{t.bk.bookedAt}</span> <time dateTime={b.createdAt}>{bookedAt(b.createdAt)}</time></div>
+                </td>
+                <td className="bkl__guest">
+                  <div className="bkl__name">{b.customerName}</div>
                   <div className="adm-muted adm-small">{b.customerPhone}</div>
                 </td>
-                <td className="adm-small">
-                  {stayDate(b.checkIn)} → {stayDate(b.checkOut)}
-                  <div className="adm-muted">{format(t.bk.nights, { n: b.nights })} · {format(t.bk.guests, { adults: b.adults, children: b.children })}</div>
+                <td className="bkl__stay">
+                  <div className="bkl__dates">{stayRange(b.checkIn, b.checkOut)}</div>
+                  <div className="adm-muted adm-small">{format(t.bk.nights, { n: b.nights })} · {format(t.bk.guests, { adults: b.adults, children: b.children })}</div>
                 </td>
-                <td className="adm-small">
-                  {b.stays.length > 1 ? staysText(b.stays, (n) => format(t.bk.tents, { n })) : b.itemName}
-                  {b.stays.length <= 1 && b.itemType === "OWN_TENT" && <div className="adm-muted">{format(t.bk.tents, { n: b.quantity })}{b.tarps > 0 && ` + ${t.bk.tarp}`}</div>}
-                  {b.stays.length > 1 && b.tarps > 0 && <div className="adm-muted">+ {t.bk.tarp}</div>}
+                <td className="bkl__item">
+                  <div>{b.stays.length > 1 ? staysText(b.stays, (n) => format(t.bk.tents, { n })) : b.itemName}</div>
+                  {b.stays.length <= 1 && b.itemType === "OWN_TENT" && <div className="adm-muted adm-small">{format(t.bk.tents, { n: b.quantity })}{b.tarps > 0 && ` + ${t.bk.tarp}`}</div>}
+                  {b.stays.length > 1 && b.tarps > 0 && <div className="adm-muted adm-small">+ {t.bk.tarp}</div>}
                 </td>
-                <td className="adm-num">
-                  {formatBaht(b.totalSatang, locale.code)}
+                <td className="adm-num bkl__total">
+                  <div className="bkl__amount">{formatBaht(b.totalSatang, locale.code)}</div>
                   {/* Deposit plan: what is still to be taken at check-in. */}
                   {b.depositSatang !== null && b.status === "CONFIRMED" && b.balanceSatang > 0 && (
                     <div className="adm-small adm-due">{format(t.pay.balanceBadge, { amount: formatBaht(b.balanceSatang, locale.code) })}</div>
                   )}
                 </td>
-                <td>
-                  <BookingStatusBadge status={b.status} />
-                  <div className="adm-muted adm-small">{t.bk[`p${b.paymentStatus}`]}</div>
+                <td className="bkl__status">
+                  <div className="bkl__badges">
+                    <BookingStatusBadge status={b.status} />
+                    <PaymentBadge status={b.paymentStatus} />
+                  </div>
                   <StayButtons compact code={b.bookingCode} checkIn={b.checkIn} actions={b.stayActions}
                     balanceSatang={b.status === "CONFIRMED" ? b.balanceSatang : 0}
                     onDone={(next, message) => {

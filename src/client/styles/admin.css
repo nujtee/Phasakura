@@ -4293,3 +4293,69 @@
   padding: 8px 0;
   border-bottom: 1px solid var(--color-border);
 }
+
+/* ---------- Bookings list (admin/bookings) ---------- */
+/* Filters sit in one tidy panel: dates and selects in a grid, the search box on its own wide line. */
+.adm-filters--panel {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  gap: 12px 14px;
+  padding: 14px 16px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+}
+.adm-filters--panel .adm-filter--grow { grid-column: 1 / -1; }
+.adm-filters--panel .adm-filter--toggle { grid-column: span 1; }
+.adm-filters--panel .adm-filter--toggle input { flex: 0 0 24px; }
+.adm-filters--panel > button { align-self: end; min-height: 44px; }
+@media (min-width: 900px) {
+  .adm-filters--panel { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .adm-filters--panel .adm-filter--grow { grid-column: span 2; }
+}
+
+.bkl td { vertical-align: top; }
+.bkl__code a { font-size: 0.875rem; white-space: nowrap; }
+.bkl__booked { margin-top: 4px; font-size: 0.75rem; color: var(--color-muted); white-space: nowrap; }
+.bkl__booked time { font-variant-numeric: tabular-nums; color: var(--color-text); }
+.bkl__name { font-weight: 600; }
+.bkl__dates { white-space: nowrap; font-weight: 600; font-size: 0.9rem; }
+.bkl__amount { font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.bkl__badges { display: flex; flex-wrap: wrap; gap: 4px; }
+.bkl__badges .adm-badge { white-space: nowrap; }
+.bkl__status .adm-stay--compact { margin-top: 8px; }
+/* Ended bookings step back so the live ones stand out. */
+.bkl__row--cancelled td, .bkl__row--expired td, .bkl__row--no_show td { color: var(--color-muted); }
+.bkl__row--cancelled .bkl__name, .bkl__row--expired .bkl__name { font-weight: 500; }
+.bkl tbody tr.bkl__row:hover td { background: color-mix(in srgb, var(--color-primary) 4%, transparent); }
+
+/* Below desktop width: each booking is a card instead of a squeezed six-column row. */
+@media (max-width: 899px) {
+  .bkl, .bkl tbody { display: block; }
+  .bkl thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .bkl tbody tr.bkl__row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas: "code status" "guest total" "stay item";
+    gap: 10px 16px;
+    padding: 14px 16px;
+    border-bottom: 1px solid var(--color-border);
+  }
+  .bkl tbody tr.bkl__row:last-child { border-bottom: 0; }
+  .bkl tbody tr.bkl__row td { display: block; padding: 0; border: 0; background: none; }
+  .bkl tbody tr.bkl__none { display: block; }
+  .bkl tbody tr.bkl__none td { display: block; }
+  .bkl__code { grid-area: code; }
+  .bkl__status { grid-area: status; text-align: right; }
+  .bkl__badges { justify-content: flex-end; }
+  .bkl__status .adm-row { justify-content: flex-end; }
+  .bkl__guest { grid-area: guest; }
+  .bkl__total { grid-area: total; text-align: right; }
+  .bkl__stay { grid-area: stay; }
+  .bkl__item { grid-area: item; text-align: right; font-size: 0.875rem; }
+  .bkl__amount { font-size: 1.05rem; }
+}
+@media (max-width: 520px) {
+  .bkl tbody tr.bkl__row { grid-template-areas: "code status" "guest total" "stay stay" "item item"; }
+  .bkl__item { text-align: left; }
+}
