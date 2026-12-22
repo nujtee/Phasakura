@@ -254,11 +254,20 @@ await check("approve: another slip is approved → confirmed, staff and guest to
   await pg.locator(".slip input[type=file]").setInputFiles(`${FIXTURES}/g2.png`);
   await pg.getByRole("button", { name: "ส่งสลิป" }).click();
   await pg.getByText("ได้รับสลิปแล้ว — รอการตรวจสอบจาก admin", { exact: false }).waitFor();
-  await pa.goto(`${BASE}/en/admin/slips`);
-  const card = pa.locator(".adm-slip", { hasText: B.bookingCode });
+  // From the bookings list: the row has "Check slip", which opens the review card right there.
+  await pa.goto(`${BASE}/en/admin/bookings`);
+  await pa.locator(".bkl-slips").getByText(/slip\(s\) waiting for a check/).waitFor();
+  const row = pa.locator("tr", { hasText: B.bookingCode });
+  await row.getByRole("button", { name: /Check slip/ }).click();
+  const review = pa.locator("dialog.bkl-review");
+  const card = review.locator(".adm-slip", { hasText: B.bookingCode });
+  await card.locator("img").waitFor();
+  await pa.screenshot({ path: `${SHOTS}/pay-list-slip-review.png` });
   await card.getByRole("button", { name: "Approve" }).click();
-  await pa.locator("dialog[open]").getByRole("button", { name: "Approve" }).click();
+  await pa.locator("dialog[open]").last().getByRole("button", { name: "Approve" }).click();
   await pa.getByText(/Approved — the booking is confirmed/).waitFor();
+  await row.getByText("Confirmed").waitFor();
+  if (await row.getByRole("button", { name: /Check slip/ }).count()) throw new Error("check button left after approval");
   await cron();
   assert((await emails()).some((m) => m.to[0] === "b@example.test" && /ยืนยันการจอง/.test(m.subject)), "guest confirmed e-mail");
 });

@@ -256,6 +256,7 @@ const th = {
     colSource: "แหล่งที่มา / สื่อ", colBookings: "จอง", colConfirmed: "ยืนยัน", colRevenue: "รายได้", colChannel: "ช่องทาง",
     colSessions: "เซสชัน", colUsers: "ผู้ใช้", noSources: "ยังไม่มีการจองในช่วงนี้",
   },
+  bkSlip: { check: "ตรวจสลิป", waiting: "มีสลิปรอตรวจ {n} รายการ", waitingHint: "กด “ตรวจสลิป” ที่แถวการจองเพื่อดูสลิปและอนุมัติได้ที่นี่", openQueue: "ดูทั้งหมดในหน้าตรวจสลิป" },
   cal: {
     title: "ปฏิทินการจอง",
     day: "วัน",
@@ -808,6 +809,7 @@ const en: AdminCmsMessages = {
     colSource: "Source / medium", colBookings: "Bookings", colConfirmed: "Confirmed", colRevenue: "Revenue", colChannel: "Channel",
     colSessions: "Sessions", colUsers: "Users", noSources: "No bookings in this period yet",
   },
+  bkSlip: { check: "Check slip", waiting: "{n} slip(s) waiting for a check", waitingHint: "Tap “Check slip” on a booking to see the slip and approve it here.", openQueue: "All in Slips" },
   cal: {
     title: "Booking calendar", day: "Day", week: "Week", month: "Month", custom: "Custom", unit: "Unit", camping: "Camping",
     tents: "{used}/{max} tents", blocked: "Closed: {reason}", legend: "Legend", bookingsInRange: "Bookings in this range",
@@ -1104,6 +1106,7 @@ const zhCN: AdminCmsMessages = {
     channelsTitle: "访客渠道（GA4，30 天）", colSource: "来源 / 媒介", colBookings: "预订", colConfirmed: "已确认", colRevenue: "收入", colChannel: "渠道",
     colSessions: "会话", colUsers: "用户", noSources: "此期间暂无预订",
   },
+  bkSlip: { check: "核对凭证", waiting: "有 {n} 张凭证待核对", waitingHint: "点击预订行上的“核对凭证”即可在此查看并批准。", openQueue: "在凭证核对页查看全部" },
   cal: {
     title: "预订日历", day: "日", week: "周", month: "月", custom: "自定义", unit: "住宿", camping: "露营区", tents: "{used}/{max} 顶帐篷",
     blocked: "关闭：{reason}", legend: "图例", bookingsInRange: "此期间的预订", noBookings: "此期间无预订", nights: "{n} 晚",

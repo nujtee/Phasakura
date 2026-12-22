@@ -1,5 +1,8 @@
-import { useCallback, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import type { AdminBookingSummaryDto, BookingStatus, PaymentStatus } from "../../../shared/booking-types.ts";
+import type { SlipQueueDto, SlipQueueItemDto } from "../../../shared/payment-types.ts";
+import { apiGet } from "../../api/client.ts";
+import { SlipCard } from "../payments/SlipsPage.tsx";
 import { formatBaht } from "../../../shared/booking-rules.ts";
 import { format } from "../../../shared/i18n/admin-messages.ts";
 import { Link } from "../../router/Router.tsx";
@@ -13,7 +16,7 @@ const PAYMENTS: PaymentStatus[] = ["UNPAID", "PENDING_VERIFICATION", "VERIFIED",
 const STATUSES: BookingStatus[] = ["PENDING", "CONFIRMED", "CHECKED_IN", "CHECKED_OUT", "CANCELLED", "EXPIRED", "NO_SHOW"];
 
 export function BookingsPage() {
-  const { t, href, locale } = useAdmin();
+  const { t, c, href, locale, can } = useAdmin();
   const stayRange = useStayRange();
   const bookedAt = useBookedAt();
   const [status, setStatus] = useState<string>("");
@@ -31,14 +34,41 @@ export function BookingsPage() {
   const [due, setDue] = useState(initialDue);
   const [filters, setFilters] = useState({ status: "", payment: initialPayment, from: "", to: "", q: "", due: initialDue ? "1" : "" });
 
+  // Bumped after a slip is approved / declined here, so the rows show their new state.
+  const [version, setVersion] = useState(0);
   const buildUrl = useCallback((before: string | null) => {
+    void version;
     const params = new URLSearchParams({ limit: "30" });
     for (const [k, v] of Object.entries(filters)) if (v) params.set(k, v);
     if (before) params.set("before", before);
     return `/api/admin/bookings?${params}`;
-  }, [filters]);
+  }, [filters, version]);
   const { items, cursor, loading, error, more, update } = useCursorList<AdminBookingSummaryDto>(buildUrl);
   const [stayMsg, setStayMsg] = useState<string | null>(null);
+
+  // Slips waiting for a check (first payment, the rest of a deposit, or a date move), by booking:
+  // the row gets a "Check slip" button that opens the same review card as the Slips page.
+  const canSlips = can("slips.view");
+  const [slips, setSlips] = useState<{ byCode: Map<string, SlipQueueItemDto>; mode: SlipQueueDto["approvalMode"] | null; count: number }>({ byCode: new Map(), mode: null, count: 0 });
+  useEffect(() => {
+    if (!canSlips) return;
+    let live = true;
+    apiGet<SlipQueueDto>("/api/admin/slips?status=PENDING_VERIFICATION&limit=100").then((d) => {
+      if (!live) return;
+      const byCode = new Map<string, SlipQueueItemDto>();
+      for (const item of d.items) if (!byCode.has(item.bookingCode)) byCode.set(item.bookingCode, item);
+      setSlips({ byCode, mode: d.approvalMode, count: d.items.length });
+    }, () => undefined);
+    return () => { live = false; };
+  }, [canSlips, version]);
+  const [reviewing, setReviewing] = useState<SlipQueueItemDto | null>(null);
+  const dialogRef = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    const d = dialogRef.current;
+    if (!d) return;
+    if (reviewing && !d.open) d.showModal?.();
+    if (!reviewing && d.open) d.close?.();
+  }, [reviewing]);
 
   const apply = (e: FormEvent) => {
     e.preventDefault();
@@ -50,6 +80,15 @@ export function BookingsPage() {
       <div className="adm-pagehead">
         <h1 className="adm-h1">{t.bk.title}</h1>
       </div>
+
+      {slips.count > 0 && (
+        <div className="bkl-slips" role="status">
+          <span className="bkl-slips__icon" aria-hidden="true">🧾</span>
+          <strong>{format(c.bkSlip.waiting, { n: slips.count })}</strong>
+          <span className="adm-muted adm-small">{c.bkSlip.waitingHint}</span>
+          <Link to={href("slips")} className="bkl-slips__all">{c.bkSlip.openQueue} →</Link>
+        </div>
+      )}
 
       <form role="search" className="adm-filters adm-filters--panel" onSubmit={apply}>
         <label className="adm-filter">
@@ -132,6 +171,11 @@ export function BookingsPage() {
                     <BookingStatusBadge status={b.status} />
                     <PaymentBadge status={b.paymentStatus} />
                   </div>
+                  {slips.byCode.has(b.bookingCode) && (
+                    <button type="button" className="bkl__slipbtn" onClick={() => setReviewing(slips.byCode.get(b.bookingCode) ?? null)}>
+                      🧾 {c.bkSlip.check}
+                    </button>
+                  )}
                   <StayButtons compact code={b.bookingCode} checkIn={b.checkIn} actions={b.stayActions}
                     balanceSatang={b.status === "CONFIRMED" ? b.balanceSatang : 0}
                     onDone={(next, message) => {
@@ -147,6 +191,19 @@ export function BookingsPage() {
       </div>
       {loading && <p role="status">{t.common.loading}</p>}
       {cursor && !loading && <Button variant="secondary" onClick={more}>{t.common.loadMore}</Button>}
+      <dialog ref={dialogRef} className="adm-dialog bkl-review" aria-label={reviewing ? `${c.bkSlip.check} · ${reviewing.bookingCode}` : c.bkSlip.check}
+        onClose={() => setReviewing(null)} onCancel={() => setReviewing(null)}>
+        {reviewing && (
+          <>
+            <div className="bkl-review__head">
+              <strong>{c.bkSlip.check}</strong>
+              <Button variant="ghost" onClick={() => setReviewing(null)}>{t.common.close}</Button>
+            </div>
+            <SlipCard key={reviewing.paymentId} item={reviewing} approvalMode={slips.mode}
+              onChanged={(text) => { setReviewing(null); setStayMsg(text); setVersion((v) => v + 1); }} />
+          </>
+        )}
+      </dialog>
     </section>
   );
 }
