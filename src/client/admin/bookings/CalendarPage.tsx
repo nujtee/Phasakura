@@ -8,7 +8,7 @@ import { Link } from "../../router/Router.tsx";
 import { useAdmin } from "../AdminContext.tsx";
 import { PageTabs } from "../cms/CmsKit.tsx";
 import { Alert, Button, errorMessage } from "../ui.tsx";
-import { BookingStatusBadge, PaymentBadge, staysText, useStayDate } from "./shared.tsx";
+import { BookingStatusBadge, PaymentBadge, staysText, useStayDate, useStayRange } from "./shared.tsx";
 
 type View = "day" | "week" | "month" | "custom";
 
@@ -33,6 +33,7 @@ function rangeFor(view: View, anchor: string): { from: string; to: string } {
 export function CalendarPage() {
   const { t, c, locale, href, can } = useAdmin();
   const stayDate = useStayDate();
+  const stayRange = useStayRange();
   const [view, setView] = useState<View>("week");
   const [anchor, setAnchor] = useState<string | null>(null);
   const [custom, setCustom] = useState<{ from: string; to: string }>({ from: "", to: "" });
@@ -196,12 +197,23 @@ export function CalendarPage() {
     void apply("TENTS", n);
   };
 
-  const dayHead = new Intl.DateTimeFormat(locale.code, { weekday: "short", day: "numeric", timeZone: "UTC" });
-  const title = data ? `${stayDate(data.from)} – ${stayDate(addDays(data.to, -1))}` : "";
+  const weekday = new Intl.DateTimeFormat(locale.code, { weekday: "short", timeZone: "UTC" });
+  const dayNum = new Intl.DateTimeFormat(locale.code, { day: "numeric", timeZone: "UTC" });
+  /** Column head: weekday small on top, the day number big under it. */
+  const dayHead = (d: string) => {
+    const date = new Date(`${d}T00:00:00Z`);
+    return <><span className="adm-cal__wd">{weekday.format(date)}</span> <span className="adm-cal__dn">{dayNum.format(date)}</span></>;
+  };
+  const weekend = (d: string) => { const w = new Date(`${d}T00:00:00Z`).getUTCDay(); return w === 0 || w === 6; };
+  const title = data ? (data.dates.length > 1 ? stayRange(data.from, addDays(data.to, -1)) : stayDate(data.from)) : "";
 
   return (
-    <section>
-      <h1 className="adm-h1">{c.cal.title}</h1>
+    <section className="calp">
+      <div className="calp-head">
+      <div className="calp-head__title">
+        <h1 className="adm-h1">{c.cal.title}</h1>
+        {data && <p className="calp-head__range">{title}</p>}
+      </div>
       <div className="adm-toolbar">
         <PageTabs label={c.cal.title} value={view} onChange={(v) => { setView(v); if (v === "custom" && data) setCustom({ from: data.from, to: data.to }); }}
           tabs={[{ value: "day", label: c.cal.day }, { value: "week", label: c.cal.week }, { value: "month", label: c.cal.month }, { value: "custom", label: c.cal.custom }]} />
@@ -221,6 +233,7 @@ export function CalendarPage() {
             <span className="adm-field__hint">{c.cal.rangeHint}</span>
           </form>
         )}
+      </div>
       </div>
       {(canBlock || canCamp) && data && (
         <div className="adm-row adm-row--wrap adm-cal__lockbar">
@@ -258,7 +271,7 @@ export function CalendarPage() {
       {!data && !error && <p role="status">{t.common.loading}</p>}
       {data && (
         <>
-          <h2 className="adm-h2">{title}</h2>
+          <h2 className="visually-hidden">{title}</h2>
           <div className="adm-tablewrap adm-calwrap" ref={wrapRef}>
             <table className={`adm-cal${picking ? " adm-cal--picking" : ""}`}>
               <thead>
@@ -266,10 +279,10 @@ export function CalendarPage() {
                   <th scope="col" className="adm-cal__unit">{c.cal.unit}</th>
                   {data.dates.map((d) => (
                     <th key={d} scope="col" data-date={d}
-                      className={[d === data.today ? "adm-cal__today" : "", picking && d < data.today ? "adm-cal__past" : ""].filter(Boolean).join(" ") || undefined}>
+                      className={[d === data.today ? "adm-cal__today" : "", weekend(d) ? "adm-cal__weekend" : "", picking && d < data.today ? "adm-cal__past" : ""].filter(Boolean).join(" ") || undefined}>
                       {picking
-                        ? <button type="button" className="adm-cal__headpick" onClick={() => pickColumn(d)}>{dayHead.format(new Date(`${d}T00:00:00Z`))}</button>
-                        : dayHead.format(new Date(`${d}T00:00:00Z`))}
+                        ? <button type="button" className="adm-cal__headpick" onClick={() => pickColumn(d)}>{dayHead(d)}</button>
+                        : dayHead(d)}
                     </th>
                   ))}
                 </tr>
@@ -283,7 +296,7 @@ export function CalendarPage() {
                           {u.names[locale.code] ?? u.names.th ?? u.code}
                         </button>
                       ) : u.names[locale.code] ?? u.names.th ?? u.code}
-                      {(u.names[locale.code] ?? u.names.th) && (u.names[locale.code] ?? u.names.th) !== u.code && <span className="adm-small adm-muted"> {u.code}</span>}
+                      {(u.names[locale.code] ?? u.names.th) && (u.names[locale.code] ?? u.names.th) !== u.code && <span className="adm-cal__code"> {u.code}</span>}
                     </th>
                     {data.dates.map((d, i) => {
                       const n = byUnitDate.get(`${u.id}|${d}`);
@@ -302,12 +315,14 @@ export function CalendarPage() {
                           </td>
                         );
                       }
-                      if (!n) return <td key={d} className={d === data.today ? "adm-cal__today" : undefined} />;
+                      if (!n) return <td key={d} className={[d === data.today ? "adm-cal__today" : "", weekend(d) ? "adm-cal__weekend" : ""].filter(Boolean).join(" ") || undefined} />;
                       if (!n.bookingCode) return <td key={d} className="adm-cal__blocked" title={format(c.cal.blocked, { reason: n.blockReason ?? "" })}>✕</td>;
                       const b = bookingByCode.get(n.bookingCode);
                       const starts = i === 0 || byUnitDate.get(`${u.id}|${data.dates[i - 1]}`)?.bookingCode !== n.bookingCode;
+                      const ends = i === data.dates.length - 1 || byUnitDate.get(`${u.id}|${data.dates[i + 1]}`)?.bookingCode !== n.bookingCode;
+                      // One booking reads as one bar: rounded where its stay starts and ends.
                       return (
-                        <td key={d} className={`adm-cal__night adm-cal__night--${(b?.status ?? "PENDING").toLowerCase()}`}>
+                        <td key={d} className={`adm-cal__night adm-cal__night--${(b?.status ?? "PENDING").toLowerCase()}${starts ? " adm-cal__night--start" : ""}${ends ? " adm-cal__night--end" : ""}${d === data.today ? " adm-cal__today" : ""}`}>
                           <Link to={href("bookings", n.bookingCode)} className="adm-cal__link" title={b ? tooltip(b) : n.bookingCode}>
                             {starts ? (b?.customerName ?? n.bookingCode) : <span className="adm-sr">{n.bookingCode}</span>}
                           </Link>
@@ -330,8 +345,11 @@ export function CalendarPage() {
                         {n.closed && <span className="adm-cal__closed">🔒 {c.cal.campClosed}<br /></span>}
                         {format(c.cal.tents, { used: n.used, max: n.max })}
                         {n.override && <span className="adm-cal__override" aria-label={format(c.cal.tentsOverride, { max: data.camping.defaultMax })}> ✎</span>}
+                        {!n.closed && n.max > 0 && (
+                          <span className="adm-cal__meter" aria-hidden="true"><span style={{ width: `${Math.min(100, Math.round((n.used / n.max) * 100))}%` }} /></span>
+                        )}
                       </>;
-                      const cls = `adm-cal__camp${n.closed ? " adm-cal__camp--closed" : n.used >= n.max ? " adm-cal__camp--full" : ""}${n.override ? " adm-cal__camp--override" : ""}`;
+                      const cls = `adm-cal__camp${n.date === data.today ? " adm-cal__today" : ""}${n.closed ? " adm-cal__camp--closed" : n.used >= n.max ? " adm-cal__camp--full" : ""}${n.override ? " adm-cal__camp--override" : ""}`;
                       const tip = [n.closed ? c.cal.campClosedTitle : null, n.override ? format(c.cal.tentsOverride, { max: data.camping.defaultMax }) : null].filter(Boolean).join(" · ") || undefined;
                       if (picking && canCamp) {
                         return (
@@ -350,7 +368,7 @@ export function CalendarPage() {
             </table>
           </div>
 
-          <div className="adm-card">
+          <div className="adm-card calp-list">
             <h2 className="adm-h2">{c.cal.bookingsInRange} ({data.bookings.length})</h2>
             {data.bookings.length === 0 ? <p className="adm-muted">{c.cal.noBookings}</p> : (
               <div className="adm-tablewrap">
@@ -365,11 +383,11 @@ export function CalendarPage() {
                     {data.bookings.map((b) => (
                       <tr key={b.bookingCode}>
                         <td className="adm-nowrap"><Link to={href("bookings", b.bookingCode)} className="adm-mono">{b.bookingCode}</Link></td>
-                        <td>{b.customerName ?? "—"}<div className="adm-small adm-muted">{format(c.cal.guests, { adults: b.adults, children: b.children })}</div></td>
+                        <td><strong className="calp-name">{b.customerName ?? "—"}</strong><div className="adm-small adm-muted">{format(c.cal.guests, { adults: b.adults, children: b.children })}</div></td>
                         <td>{(b.stays?.length ?? 0) > 1 ? staysText(b.stays, (n) => `× ${n}`).replace(/ · ×/g, " ×") : <>{b.itemName}{b.itemType === "OWN_TENT" && ` × ${b.quantity}`}</>}{b.tarps > 0 && ` + ${t.bk.tarp}`}</td>
-                        <td className="adm-nowrap">{stayDate(b.checkIn)} → {stayDate(b.checkOut)}<div className="adm-small adm-muted">{format(c.cal.nights, { n: b.nights })}</div></td>
-                        <td><BookingStatusBadge status={b.status} /> <PaymentBadge status={b.paymentStatus} /></td>
-                        <td className="adm-num">{b.totalSatang === null ? "—" : formatBaht(b.totalSatang, locale.code)}</td>
+                        <td className="adm-nowrap"><strong>{stayRange(b.checkIn, b.checkOut)}</strong><div className="adm-small adm-muted">{format(c.cal.nights, { n: b.nights })}</div></td>
+                        <td><div className="calp-badges"><BookingStatusBadge status={b.status} /> <PaymentBadge status={b.paymentStatus} /></div></td>
+                        <td className="adm-num calp-amount">{b.totalSatang === null ? "—" : formatBaht(b.totalSatang, locale.code)}</td>
                       </tr>
                     ))}
                   </tbody>

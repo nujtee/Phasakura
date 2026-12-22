@@ -4550,3 +4550,156 @@
 @media (min-width: 760px) {
   .dash > .adm-kpis:not(.adm-kpis--small) { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 }
+
+/* ---------- Booking calendar: modern look (scoped to .calp) ---------- */
+.calp {
+  --calp-radius: 18px;
+  --calp-shadow: 0 1px 2px rgb(15 23 20 / 0.05), 0 10px 28px -14px rgb(15 23 20 / 0.22);
+  --calp-line: color-mix(in srgb, var(--color-border) 60%, transparent);
+}
+.calp-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px 20px;
+  margin-bottom: 14px;
+}
+.calp-head .adm-h1 { margin: 0; letter-spacing: -0.01em; }
+.calp-head__range { margin: 6px 0 0; font-size: 1.05rem; font-weight: 600; color: var(--color-primary); }
+.calp .adm-toolbar { margin: 0; gap: 10px; }
+
+/* View switch as one segmented control; arrows as round buttons. */
+.calp .adm-tabs {
+  gap: 2px;
+  padding: 4px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--color-border) 35%, var(--color-surface));
+  box-shadow: inset 0 1px 2px rgb(0 0 0 / 0.06);
+}
+.calp .adm-tab { border: 0; background: transparent; min-height: 36px; padding: 0 16px; font-weight: 600; color: var(--color-muted); }
+.calp .adm-tab[aria-selected="true"] {
+  background: linear-gradient(180deg, color-mix(in srgb, var(--color-primary) 88%, #fff), var(--color-primary));
+  color: var(--color-primary-contrast);
+  box-shadow: 0 4px 12px -4px color-mix(in srgb, var(--color-primary) 70%, transparent);
+}
+.calp .adm-toolbar > .adm-row { margin-top: 0; gap: 6px; }
+.calp .adm-toolbar > .adm-row .adm-btn { border-radius: 999px; min-width: 44px; box-shadow: 0 1px 2px rgb(0 0 0 / 0.05); }
+.calp .adm-cal__lockbar .adm-btn { border-radius: 999px; }
+
+/* The grid sits on a raised card. */
+.calp .adm-calwrap {
+  border: 1px solid var(--calp-line);
+  border-radius: var(--calp-radius);
+  box-shadow: var(--calp-shadow);
+  margin-bottom: 20px;
+}
+.calp .adm-cal { font-size: 0.875rem; }
+.calp .adm-cal th, .calp .adm-cal td {
+  border-right: 1px solid var(--calp-line);
+  border-bottom: 1px solid var(--calp-line);
+  height: 52px;
+  min-width: 64px;
+}
+.calp .adm-cal tbody tr:last-child th, .calp .adm-cal tbody tr:last-child td { border-bottom: 0; }
+.calp .adm-cal th:last-child, .calp .adm-cal td:last-child { border-right: 0; }
+
+/* Column heads: small weekday, big day number; today's number in a filled circle. */
+.calp .adm-cal thead th {
+  height: 64px;
+  background: color-mix(in srgb, var(--color-border) 18%, var(--color-surface));
+  font-weight: 600;
+}
+.adm-cal__wd { display: block; font-size: 0.72rem; font-weight: 600; letter-spacing: 0.02em; color: var(--color-muted); }
+.adm-cal__dn {
+  display: inline-grid;
+  place-items: center;
+  min-width: 30px;
+  height: 30px;
+  margin-top: 2px;
+  padding: 0 4px;
+  border-radius: 999px;
+  font-size: 1.05rem;
+  font-weight: 700;
+  color: var(--color-heading);
+  font-variant-numeric: tabular-nums;
+}
+.calp .adm-cal thead th.adm-cal__today .adm-cal__dn {
+  background: var(--color-primary);
+  color: var(--color-primary-contrast);
+  box-shadow: 0 4px 10px -4px var(--color-primary);
+}
+.calp .adm-cal thead th.adm-cal__today .adm-cal__wd { color: var(--color-primary); }
+.calp .adm-cal__headpick .adm-cal__dn { color: inherit; }
+.calp .adm-cal thead .adm-cal__unit { font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.04em; color: var(--color-muted); }
+
+/* Unit names: name bold, code as a quiet tag under it. */
+.calp .adm-cal tbody .adm-cal__unit { font-weight: 600; color: var(--color-heading); padding: 8px 14px; min-width: 170px; box-shadow: 1px 0 0 var(--calp-line); }
+.adm-cal__code { display: block; margin-top: 2px; font-size: 0.72rem; font-weight: 600; letter-spacing: 0.03em; color: var(--color-muted); }
+
+.calp .adm-cal__weekend { background: color-mix(in srgb, var(--color-primary) 3%, var(--color-surface)); }
+.calp .adm-cal td.adm-cal__today, .calp .adm-cal th.adm-cal__today:not(thead th) { background: color-mix(in srgb, var(--color-primary) 7%, var(--color-surface)); }
+
+/* Booked nights: one rounded bar per booking, in the booking's state colour. */
+.calp .adm-cal td.adm-cal__night { padding: 6px 0; background: transparent; }
+.calp .adm-cal td.adm-cal__night.adm-cal__today { background: color-mix(in srgb, var(--color-primary) 7%, var(--color-surface)); }
+.calp .adm-cal__night .adm-cal__link {
+  display: flex;
+  align-items: center;
+  height: 40px;
+  min-height: 0;
+  max-width: none;
+  padding: 0 10px;
+  font-weight: 600;
+  color: var(--color-primary-contrast);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--color-primary) 82%, #fff), var(--color-primary));
+  box-shadow: 0 6px 14px -10px var(--color-primary);
+  transition: filter 0.15s ease;
+}
+.calp .adm-cal__night--start .adm-cal__link { margin-left: 5px; border-top-left-radius: 12px; border-bottom-left-radius: 12px; }
+.calp .adm-cal__night--end .adm-cal__link { margin-right: 5px; border-top-right-radius: 12px; border-bottom-right-radius: 12px; }
+.calp .adm-cal__night--start:not(.adm-cal__night--end) { border-right-color: transparent; }
+.calp .adm-cal__night:not(.adm-cal__night--start) { border-left: 0; }
+.calp .adm-cal__night .adm-cal__link:hover { filter: brightness(1.08); }
+.calp .adm-cal__night--pending .adm-cal__link {
+  color: color-mix(in srgb, var(--color-warning) 70%, #000);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--color-warning) 22%, var(--color-surface)), color-mix(in srgb, var(--color-warning) 34%, var(--color-surface)));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--color-warning) 45%, transparent);
+}
+.calp .adm-cal__night--checked_in .adm-cal__link {
+  background: linear-gradient(180deg, color-mix(in srgb, var(--color-success) 80%, #fff), var(--color-success));
+  box-shadow: 0 6px 14px -10px var(--color-success);
+}
+.calp .adm-cal__night--checked_out .adm-cal__link, .calp .adm-cal__night--no_show .adm-cal__link {
+  color: var(--color-muted);
+  background: color-mix(in srgb, var(--color-muted) 16%, var(--color-surface));
+  box-shadow: none;
+}
+.calp .adm-cal td.adm-cal__blocked { color: var(--color-muted); }
+
+/* Camping row: count + a slim fill meter. */
+.calp .adm-cal__camp { font-weight: 600; font-size: 0.8125rem; }
+.adm-cal__meter { display: block; height: 4px; margin: 6px auto 0; width: 70%; border-radius: 999px; background: color-mix(in srgb, var(--color-border) 70%, transparent); overflow: hidden; }
+.adm-cal__meter > span { display: block; height: 100%; border-radius: inherit; background: var(--color-primary); }
+.calp .adm-cal__camp--full .adm-cal__meter > span { background: var(--color-error); }
+
+/* Bookings in range. */
+.calp .calp-list { border-radius: calc(var(--calp-radius) + 2px); border: 1px solid var(--calp-line); box-shadow: var(--calp-shadow); padding: 24px; }
+.calp .calp-list .adm-tablewrap { border-radius: 14px; }
+.calp-badges { display: flex; flex-wrap: wrap; gap: 4px; }
+.calp-badges .adm-badge { white-space: nowrap; }
+.calp-name { font-weight: 600; }
+.calp-amount { font-weight: 700; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.calp .adm-cal__actions { border-radius: 14px; box-shadow: var(--calp-shadow); }
+
+@media (max-width: 640px) {
+  .calp .adm-tab { padding: 0 12px; }
+  .calp .calp-list { padding: 16px; }
+  .calp .adm-cal tbody .adm-cal__unit { min-width: 130px; padding: 8px 10px; }
+}
+@media (prefers-reduced-motion: reduce) { .calp .adm-cal__night .adm-cal__link { transition: none; } }
+/* No seam inside one booking's bar: the cell edge is hidden and the bar runs over it. */
+.calp .adm-cal td.adm-cal__night:not(.adm-cal__night--end) { border-right-color: transparent; }
+.calp .adm-cal__night:not(.adm-cal__night--end) .adm-cal__link { margin-right: -1px; position: relative; }
+.calp thead .adm-cal__headpick { text-decoration: none; }
+.calp thead .adm-cal__headpick .adm-cal__wd { text-decoration: underline dotted; }
