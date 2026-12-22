@@ -42,11 +42,11 @@ export function DashboardPage() {
   const dateTime = useDateFormatter();
 
   return (
-    <section>
-      <div className="adm-pagehead">
+    <section className="dash">
+      <div className="adm-pagehead dash-hero">
         <div>
           <h1 className="adm-h1">{format(t.dashboard.welcome, { name: me?.displayName ?? "" })}</h1>
-          <p className="adm-muted">{data ? format(c.dash.asOf, { date: dateFmt.format(new Date(`${data.date}T00:00:00Z`)) }) : t.dashboard.intro}</p>
+          <p className="dash-hero__date">{data ? format(c.dash.asOf, { date: dateFmt.format(new Date(`${data.date}T00:00:00Z`)) }) : t.dashboard.intro}</p>
         </div>
       </div>
       {error && <Alert kind="error">{error}</Alert>}
@@ -54,31 +54,31 @@ export function DashboardPage() {
       {data && (
         <>
           <ul className="adm-kpis" aria-label={c.dash.title}>
-            <Kpi label={c.dash.checkInsToday} value={num.format(data.counts.checkInsToday)} />
-            <Kpi label={c.dash.checkOutsToday} value={num.format(data.counts.checkOutsToday)} />
-            <Kpi label={c.dash.inHouse} value={num.format(data.counts.inHouse)} />
-            <Kpi label={c.dash.bookingsToday} value={num.format(data.counts.bookingsCreatedToday)} sub={`${c.dash.bookingsMonth}: ${num.format(data.counts.bookingsCreatedMonth)}`} />
-            <Kpi label={c.dash.pendingPayment} value={num.format(data.counts.pendingPayment)} tone={data.counts.pendingPayment ? "warn" : undefined}
+            <Kpi icon="in" label={c.dash.checkInsToday} value={num.format(data.counts.checkInsToday)} />
+            <Kpi icon="out" label={c.dash.checkOutsToday} value={num.format(data.counts.checkOutsToday)} />
+            <Kpi icon="bed" label={c.dash.inHouse} value={num.format(data.counts.inHouse)} />
+            <Kpi icon="new" label={c.dash.bookingsToday} value={num.format(data.counts.bookingsCreatedToday)} sub={`${c.dash.bookingsMonth}: ${num.format(data.counts.bookingsCreatedMonth)}`} />
+            <Kpi icon="clock" label={c.dash.pendingPayment} value={num.format(data.counts.pendingPayment)} tone={data.counts.pendingPayment ? "warn" : undefined}
               sub={data.money ? `${c.dash.pendingAmount}: ${baht(data.money.pendingPaymentSatang)}` : undefined}
               to={can("bookings.view") ? `${href("bookings")}?payment=UNPAID` : undefined} />
-            <Kpi label={c.dash.slipsToReview} value={num.format(data.counts.slipsToReview)} tone={data.counts.slipsToReview ? "warn" : undefined}
+            <Kpi icon="slip" label={c.dash.slipsToReview} value={num.format(data.counts.slipsToReview)} tone={data.counts.slipsToReview ? "warn" : undefined}
               to={can("slips.view") ? href("slips") : undefined} />
             {/* Deposit plan: the rest still to receive — at check-in, or transferred by the guest before the stay. */}
-            <Kpi label={c.dash.balanceDue}
+            <Kpi icon="wallet" label={c.dash.balanceDue}
               value={data.money ? baht(data.money.balanceDueSatang) : num.format(data.counts.balanceDue)}
               sub={data.money ? format(c.dash.balanceDueSub, { n: num.format(data.counts.balanceDue) }) : undefined}
               to={can("bookings.view") ? `${href("bookings")}?due=1` : undefined} />
-            <Kpi label={c.dash.availableHouses} value={num.format(data.inventory.houses.available)} sub={format(c.dash.ofTotal, { total: data.inventory.houses.total })} />
-            <Kpi label={c.dash.availableVip} value={num.format(data.inventory.vip.available)} sub={format(c.dash.ofTotal, { total: data.inventory.vip.total })} />
-            <Kpi label={c.dash.campingUsed} value={data.inventory.camping.enabled ? num.format(data.inventory.camping.used) : c.dash.campingOff}
+            <Kpi icon="house" label={c.dash.availableHouses} value={num.format(data.inventory.houses.available)} sub={format(c.dash.ofTotal, { total: data.inventory.houses.total })} />
+            <Kpi icon="vip" label={c.dash.availableVip} value={num.format(data.inventory.vip.available)} sub={format(c.dash.ofTotal, { total: data.inventory.vip.total })} />
+            <Kpi icon="tent" label={c.dash.campingUsed} value={data.inventory.camping.enabled ? num.format(data.inventory.camping.used) : c.dash.campingOff}
               sub={data.inventory.camping.enabled ? format(c.dash.ofTotal, { total: data.inventory.camping.max }) : undefined} />
-            <Kpi label={c.dash.campingRemaining} value={data.inventory.camping.enabled ? num.format(data.inventory.camping.remaining) : c.dash.campingOff} />
+            <Kpi icon="field" label={c.dash.campingRemaining} value={data.inventory.camping.enabled ? num.format(data.inventory.camping.remaining) : c.dash.campingOff} />
             {/* OTA bookings (iCal calendars + Channex): the tile opens the table below. */}
             {data.ota && (
               <li className={`adm-kpi adm-kpi--toggle${otaOpen ? " adm-kpi--open" : ""}`}>
                 <button type="button" className="adm-kpi__button" aria-expanded={otaOpen} aria-controls="dash-ota"
                   onClick={() => setOtaOpen((o) => !o)}>
-                  <span className="adm-kpi__label">{c.dash.otaTitle}</span>
+                  <span className="adm-kpi__label"><KpiIcon name="globe" />{c.dash.otaTitle}</span>
                   <strong className="adm-kpi__value">{num.format(data.ota.stays.length)}</strong>
                   <span className="adm-kpi__sub">{format(c.dash.otaSub, { n: num.format(data.ota.tonight) })}</span>
                   <svg className="adm-kpi__chevron" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false">
@@ -92,11 +92,11 @@ export function DashboardPage() {
           {data.ota && otaOpen && <OtaTable id="dash-ota" stays={data.ota.stays} today={data.date} />}
 
           {data.money && (
-            <div className="adm-card">
+            <div className="adm-card dash-revenue">
               <h2 className="adm-h2">{c.dash.revenueTitle}</h2>
               <div className="adm-revenue">
                 {([["revenueToday", data.money.today], ["revenueMonth", data.money.month]] as const).map(([k, r]) => (
-                  <dl key={k} className="adm-revenue__col">
+                  <dl key={k} className={`adm-revenue__col adm-revenue__col--${k === "revenueMonth" ? "month" : "today"}`}>
                     <dt className="adm-h3">{c.dash[k]}</dt>
                     <dd><span className="adm-muted">{c.dash.accommodation}</span> <strong>{baht(r.accommodationSatang)}</strong></dd>
                     <dd><span className="adm-muted">{c.dash.food}</span> <strong>{baht(r.foodSatang)}</strong></dd>
@@ -270,15 +270,43 @@ function OtaTable({ id, stays, today }: { id: string; stays: OtaStayDto[]; today
   );
 }
 
-function Kpi({ label, value, sub, tone, to }: { label: string; value: string; sub?: string; tone?: "warn"; to?: string }) {
+type IconName = "in" | "out" | "bed" | "new" | "clock" | "slip" | "wallet" | "house" | "vip" | "tent" | "field" | "globe";
+
+/** Line icons for the tiles (24×24, stroke = currentColor). */
+const ICONS: Record<IconName, string> = {
+  in: "M10 17l5-5-5-5M15 12H3M14 3h4a3 3 0 0 1 3 3v12a3 3 0 0 1-3 3h-4",
+  out: "M14 17l5-5-5-5M19 12H7M10 21H6a3 3 0 0 1-3-3V6a3 3 0 0 1 3-3h4",
+  bed: "M3 19V6M3 13h18v6M21 13v-2a3 3 0 0 0-3-3h-7v5M7 10.5a1.5 1.5 0 1 0 0 .01",
+  new: "M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5 18 18M6 18l2.5-2.5M15.5 8.5 18 6",
+  clock: "M12 7v5l3 2M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z",
+  slip: "M6 3h12v18l-3-2-3 2-3-2-3 2V3ZM9 8h6M9 12h6M9 16h3",
+  wallet: "M4 7h14a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h11M16 13.5h.01",
+  house: "M3 11 12 4l9 7M5 10v10h14V10M10 20v-6h4v6",
+  vip: "M2 20 12 4l10 16H2ZM12 4v16M9 20l3-6 3 6",
+  tent: "M3 20 12 5l9 15H3ZM12 5v15M8.5 20 12 13l3.5 7",
+  field: "M3 20h18M6 20 10 12l4 8M14 20l3-5 3 5M12 4v3M8.5 5.5l1.5 1.5M15.5 5.5 14 7",
+  globe: "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18ZM3 12h18M12 3c2.5 2.6 3.8 5.6 3.8 9s-1.3 6.4-3.8 9c-2.5-2.6-3.8-5.6-3.8-9S9.5 5.6 12 3Z",
+};
+
+function KpiIcon({ name }: { name: IconName }) {
+  return (
+    <span className="adm-kpi__icon" aria-hidden="true">
+      <svg viewBox="0 0 24 24" width="18" height="18" focusable="false">
+        <path d={ICONS[name]} fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" />
+      </svg>
+    </span>
+  );
+}
+
+function Kpi({ label, value, sub, tone, to, icon }: { label: string; value: string; sub?: string; tone?: "warn"; to?: string; icon?: IconName }) {
   const body = (
     <>
-      <span className="adm-kpi__label">{label}</span>
+      <span className="adm-kpi__label">{icon && <KpiIcon name={icon} />}{label}</span>
       <strong className="adm-kpi__value">{value}</strong>
       {sub && <span className="adm-kpi__sub">{sub}</span>}
     </>
   );
-  return <li className={`adm-kpi${tone ? ` adm-kpi--${tone}` : ""}`}>{to ? <Link to={to} className="adm-kpi__link">{body}</Link> : body}</li>;
+  return <li className={`adm-kpi${tone ? ` adm-kpi--${tone}` : ""}${to ? " adm-kpi--link" : ""}`}>{to ? <Link to={to} className="adm-kpi__link">{body}</Link> : body}</li>;
 }
 
 /** Accessible bar chart: a table with proportional bars (no chart library, no canvas). */
@@ -289,10 +317,11 @@ function Trend({ data, label, baht, bookings }: {
   bookings: (n: number) => string;
 }) {
   const max = Math.max(1, ...data.map((d) => d.bookings));
+  const last = data.length - 1;
   return (
     <div className="adm-trend" role="table">
-      {data.map((d) => (
-        <div key={d.date} className="adm-trend__col" role="row" title={`${label(d.date)} · ${bookings(d.bookings)} · ${baht(d.revenueSatang)}`}>
+      {data.map((d, i) => (
+        <div key={d.date} className={`adm-trend__col${i === last ? " adm-trend__col--today" : ""}${d.bookings === max && d.bookings > 0 ? " adm-trend__col--peak" : ""}`} role="row" title={`${label(d.date)} · ${bookings(d.bookings)} · ${baht(d.revenueSatang)}`}>
           {/* The count sits on top of its bar; the bar's height leaves room for it. */}
           <span className="adm-trend__plot">
             <span className="adm-trend__n" aria-hidden="true">{d.bookings}</span>
