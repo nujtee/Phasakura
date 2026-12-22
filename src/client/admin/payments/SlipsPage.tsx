@@ -102,7 +102,7 @@ export function DeclineDialog({ open, code, canCancel, busy, onClose, onSubmit, 
   );
 }
 
-function SlipCard({ item, approvalMode, onChanged }: { item: SlipQueueItemDto; approvalMode: SlipQueueDto["approvalMode"] | null; onChanged: (text: string) => void }) {
+export function SlipCard({ item, approvalMode, onChanged }: { item: SlipQueueItemDto; approvalMode: SlipQueueDto["approvalMode"] | null; onChanged: (text: string) => void }) {
   const { t, can, href, locale } = useAdmin();
   const dateTime = useDateFormatter();
   const stayDate = useStayDate();

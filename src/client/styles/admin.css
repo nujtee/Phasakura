@@ -4703,3 +4703,41 @@
 .calp .adm-cal__night:not(.adm-cal__night--end) .adm-cal__link { margin-right: -1px; position: relative; }
 .calp thead .adm-cal__headpick { text-decoration: none; }
 .calp thead .adm-cal__headpick .adm-cal__wd { text-decoration: underline dotted; }
+
+/* Bookings list: slips waiting for a check. */
+.bkl-slips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+  margin: 0 0 14px;
+  padding: 12px 16px;
+  border: 1px solid color-mix(in srgb, var(--color-warning) 45%, var(--color-border));
+  border-radius: var(--radius-lg);
+  background: color-mix(in srgb, var(--color-warning) 10%, var(--color-surface));
+}
+.bkl-slips__icon { font-size: 1.25rem; }
+.bkl-slips__all { margin-left: auto; font-weight: 600; }
+.bkl__slipbtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 8px;
+  min-height: 40px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 999px;
+  font: inherit;
+  font-size: 0.875rem;
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+  color: #fff;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--color-warning) 85%, #fff), var(--color-warning));
+  box-shadow: 0 6px 14px -8px var(--color-warning);
+}
+.bkl__slipbtn:hover { filter: brightness(1.06); }
+.bkl__slipbtn:focus-visible { outline: 2px solid var(--color-heading); outline-offset: 2px; }
+.bkl-review { max-width: min(760px, calc(100vw - 24px)); width: 100%; padding: 16px; }
+.bkl-review__head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
+.bkl-review .adm-slip { margin: 0; box-shadow: none; }
