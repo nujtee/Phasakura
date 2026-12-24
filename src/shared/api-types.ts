@@ -48,6 +48,8 @@ export interface PublicSiteDto {
   bookingLayout: BookingLayout;
   favicon: string | null;
   loginLogo: string | null;
+  /** Square PNG for the installed app (Settings → Branding, migration 0068); null → the favicon is used. */
+  appIcon: string | null;
   contact: PublicSiteExtrasDto["contact"];
   footerText: string | null;
   bookingCta: PublicSiteExtrasDto["bookingCta"];

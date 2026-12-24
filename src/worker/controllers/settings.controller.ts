@@ -30,6 +30,8 @@ export function settingsController(services: ServicesFor) {
     branding: withAuth(services, async (ctx, auth) => jsonOk(await services(ctx).settings.branding(auth, requestMeta(ctx)), NO_STORE)),
     saveBranding: withAuth(services, async (ctx, auth) =>
       jsonOk(await services(ctx).settings.saveBranding(auth, await readJsonObject(ctx.request), requestMeta(ctx)))),
+    saveAppIcon: withAuth(services, async (ctx, auth) =>
+      jsonOk(await services(ctx).settings.saveAppIcon(auth, await readJsonObject(ctx.request), requestMeta(ctx)), NO_STORE)),
 
     bookingCta: withAuth(services, async (ctx, auth) => jsonOk(await services(ctx).settings.bookingCta(auth, requestMeta(ctx)), NO_STORE)),
     saveBookingCta: withAuth(services, async (ctx, auth) =>

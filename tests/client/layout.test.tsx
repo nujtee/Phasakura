@@ -27,6 +27,7 @@ function site(overrides: Partial<PublicSiteDto> = {}): PublicSiteDto {
     bookingLayout: "CARDS",
     favicon: null,
     loginLogo: null,
+    appIcon: null,
     contact: { phone: null, email: null, lineOaUrl: null, mapUrl: null, address: null, coordinates: null },
     footerText: null,
     bookingCta: null,

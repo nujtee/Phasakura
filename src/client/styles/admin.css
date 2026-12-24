@@ -4741,3 +4741,17 @@
 .bkl-review { max-width: min(760px, calc(100vw - 24px)); width: 100%; padding: 16px; }
 .bkl-review__head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
 .bkl-review .adm-slip { margin: 0; box-shadow: none; }
+
+/* Settings → Branding: app icon. */
+.brand-appicon { margin-top: 20px; }
+.brand-appicon__row { display: flex; align-items: center; gap: 18px; flex-wrap: wrap; }
+.brand-appicon__img {
+  width: 96px;
+  height: 96px;
+  border-radius: 22px;
+  object-fit: cover;
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.08), 0 10px 24px -12px rgb(0 0 0 / 0.35);
+  border: 1px solid var(--color-border);
+  background: #fff;
+}
+.brand-appicon__img--none { background: repeating-linear-gradient(45deg, var(--color-border) 0 6px, transparent 6px 12px); }

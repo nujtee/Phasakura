@@ -609,6 +609,14 @@ await check("branding: upload logo → public header shows it", async () => {
   await pa.getByText("Saved").first().waitFor();
   const site = await (await req.get(`${BASE}/api/public/site?lang=en`)).json();
   if (!site.data.logo.main) throw new Error("no logo");
+  // The app icon (install on phones) is made from the new logo by the browser, then used by the manifest.
+  await pa.getByText("App icon saved").waitFor();
+  await pa.locator(".brand-appicon__img").evaluate((img) => img.complete || new Promise((r) => { img.onload = r; }));
+  await pa.locator(".brand-appicon").screenshot({ path: `${SHOTS}/g-admin-app-icon.png` });
+  const manifest = await (await req.get(`${BASE}/manifest.webmanifest?app=admin&lang=en`)).json();
+  if (manifest.icons?.[0]?.sizes !== "512x512") throw new Error("manifest icon " + JSON.stringify(manifest.icons));
+  const png = await req.get(new URL(manifest.icons[0].src, BASE).toString());
+  if (png.headers()["content-type"] !== "image/png") throw new Error("icon type " + png.headers()["content-type"]);
 });
 
 await check("theme: Sakura preset → draft → publish → public colours", async () => {

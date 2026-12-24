@@ -1,10 +1,11 @@
-import { DEFAULT_LOCALE, negotiateLocale } from "../../shared/i18n/locales.ts";
+import { DEFAULT_LOCALE, negotiateLocale, parseLocale } from "../../shared/i18n/locales.ts";
 import { pagePath, resolveRoute } from "../../shared/routes.ts";
 import type { Services } from "../container.ts";
 import type { Env } from "../env.ts";
 import { ADMIN_PAGE_CSP, PAGE_SECURITY_HEADERS, pageSecurityHeaders, styleHash, withInlineStyle } from "../http/security-headers.ts";
 import { escapeHtml, injectHead, safeCss } from "./html.ts";
 import { injectBody } from "./prerender.ts";
+import { appHeadTags, SERVICE_WORKER_JS, webAppManifest, type WebApp } from "./webapp.ts";
 
 /** Paths that are never pages (and never redirect targets of Website → SEO → Redirects). */
 const RESERVED = /^\/(api|media|assets)(\/|$)/;
@@ -64,6 +65,20 @@ export function createPageHandler(servicesFor: (request: Request, env: Env, url:
           "Content-Type": "application/xml; charset=utf-8", "Cache-Control": "public, max-age=3600", ...(production ? {} : noindex),
         }, head);
       }
+      // Install as an app (Android / iOS): the manifest of the booking site or of the admin, and the service worker.
+      if (path === "/manifest.webmanifest") {
+        const app: WebApp = url.searchParams.get("app") === "admin" ? "admin" : "site";
+        const locale = parseLocale(url.searchParams.get("lang")) ?? DEFAULT_LOCALE;
+        const site = await s.site.getPublicSite(locale);
+        return withHeaders(JSON.stringify(webAppManifest(site, app, locale)), 200, {
+          "Content-Type": "application/manifest+json; charset=utf-8", "Cache-Control": "public, max-age=3600", ...noindex,
+        }, head);
+      }
+      if (path === "/sw.js") {
+        return withHeaders(SERVICE_WORKER_JS, 200, {
+          "Content-Type": "text/javascript; charset=utf-8", "Cache-Control": "no-cache", ...noindex,
+        }, head);
+      }
       if (path === "/favicon.ico") {
         const favicon = (await s.site.getPublicSite(DEFAULT_LOCALE)).favicon;
         if (favicon && /^(https:\/\/|\/(?![/\\]))/.test(favicon)) {
@@ -101,9 +116,14 @@ export function createPageHandler(servicesFor: (request: Request, env: Env, url:
     if (shell === null) return env.ASSETS.fetch(request);
 
     if (route.kind === "admin") {
+      // The admin installs as its own app; a failure to read the site only costs those tags.
+      const app = await s.site.getPublicSite(route.locale)
+        .then((site) => `\n    ${appHeadTags(site, "admin", route.locale)}${site.favicon ? `\n    <link rel="icon" href="${escapeHtml(site.favicon)}" />` : ""}`)
+        .catch(async (error: unknown) => { await log("app_tags_failed", error); return ""; });
       const html = shell
         .replace(/<html\b[^>]*>/i, () => `<html lang="${escapeHtml(route.locale.code)}">`)
-        .replace(/<\/head>/i, () => '    <meta name="robots" content="noindex, nofollow" />\n  </head>');
+        .replace(/<link rel="icon" href="data:,"\s*\/?>\s*/i, (m) => (app.includes('rel="icon"') ? "" : m))
+        .replace(/<\/head>/i, () => `    <meta name="robots" content="noindex, nofollow" />${app}\n  </head>`);
       return withHeaders(html, 200, {
         "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store", "Referrer-Policy": "no-referrer", ...noindex,
         "Content-Security-Policy": ADMIN_PAGE_CSP,
@@ -113,11 +133,13 @@ export function createPageHandler(servicesFor: (request: Request, env: Env, url:
     try {
       const meta = await s.seo.meta(route, path);
       const indexable = meta.robots.startsWith("index");
-      const tracking = (await s.site.getPublicSite(route.locale)).tracking;
+      const publicSite = await s.site.getPublicSite(route.locale);
+      const tracking = publicSite.tracking;
       // The page's content in the HTML itself (prerender); a failure here only costs the prerender.
       const pre = await s.seo.prerender(route, meta).catch(async (error: unknown) => { await log("page_prerender_failed", error); return null; });
       const css = pre ? safeCss(pre.css) : "";
-      const html = pre ? injectBody(injectHead(shell, meta, { layout: pre.layout, css }), pre.body, pre.boot) : injectHead(shell, meta);
+      const withApp = (h: string) => h.replace(/<\/head>/i, () => `    ${appHeadTags(publicSite, "site", route.locale)}\n  </head>`);
+      const html = withApp(pre ? injectBody(injectHead(shell, meta, { layout: pre.layout, css }), pre.body, pre.boot) : injectHead(shell, meta));
       // GA4 / Pixel origins only while they are switched on (the app still waits for consent).
       const security = pageSecurityHeaders({ ga4: !!tracking.ga4MeasurementId, pixel: !!tracking.metaPixelId });
       return withHeaders(html, meta.status, {

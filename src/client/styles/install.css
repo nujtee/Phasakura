@@ -1,0 +1,45 @@
+/* "Install app" button + how-to dialog (public footer and admin menu). */
+.install-app {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 40px;
+  padding: 0 16px;
+  border: 1px solid var(--color-border, #ddd);
+  border-radius: 999px;
+  background: var(--color-surface, #fff);
+  color: var(--color-primary, #2f5d50);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+.install-app:hover { border-color: var(--color-primary, #2f5d50); }
+.install-app:focus-visible { outline: 2px solid var(--color-primary, #2f5d50); outline-offset: 2px; }
+.install-dlg {
+  max-width: min(420px, calc(100vw - 32px));
+  padding: 22px;
+  border: 1px solid var(--color-border, #ddd);
+  border-radius: 18px;
+  color: var(--color-text, #222);
+  background: var(--color-surface, #fff);
+  box-shadow: 0 24px 60px -20px rgb(0 0 0 / 0.35);
+}
+.install-dlg::backdrop { background: rgb(0 0 0 / 0.45); }
+.install-dlg__title { margin: 0 0 12px; font-size: 1.15rem; }
+.install-dlg__steps { margin: 0; padding-left: 1.4em; display: grid; gap: 10px; line-height: 1.5; }
+.install-dlg__close {
+  display: block;
+  margin: 18px 0 0 auto;
+  min-height: 40px;
+  padding: 0 18px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--color-primary, #2f5d50);
+  color: var(--color-primary-contrast, #fff);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+.site-footer__end { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+.adm-topbar__install { min-height: 34px; padding: 0 12px; font-size: 0.8125rem; }
+.adm-sidebar__install { margin: 8px 0 4px; }

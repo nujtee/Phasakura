@@ -409,6 +409,7 @@ const th = {
     fixed: "ภาษาเริ่มต้น {lang} · เขตเวลา {tz} · สกุลเงิน {currency}",
   },
   brand: {
+    appIconTitle: "ไอคอนแอป (ติดตั้งบนมือถือ)", appIconIntro: "ไอคอนที่แสดงบนหน้าจอโฮมเมื่อติดตั้งเว็บเป็นแอปบน Android และ iPhone/iPad ระบบสร้างจากโลโก้ให้อัตโนมัติ (สี่เหลี่ยมจัตุรัส พื้นขาว 512×512 px)", appIconMake: "สร้างใหม่จากโลโก้", appIconMaking: "กำลังสร้างไอคอนจากโลโก้…", appIconDone: "บันทึกไอคอนแอปแล้ว", appIconNoLogo: "อัปโหลดโลโก้หลักก่อน แล้วระบบจะสร้างไอคอนแอปให้", appIconNotReady: "ยังใช้ไม่ได้: ต้อง Release เวอร์ชันใหม่ (migration 0068) ก่อน", appIconNone: "ยังไม่มีไอคอนแอป — ตอนนี้ใช้ Favicon แทน",
     title: "Branding",
     intro: "เปลี่ยนโลโก้ได้ทันทีโดยไม่ต้อง Deploy ใหม่ ไฟล์เก็บใน R2 และข้อมูลใน D1",
     logoMain: "โลโก้หลัก",
@@ -870,6 +871,7 @@ const en: AdminCmsMessages = {
     fixed: "Default language {lang} · time zone {tz} · currency {currency}",
   },
   brand: {
+    appIconTitle: "App icon (install on phones)", appIconIntro: "Shown on the home screen when the site is installed as an app on Android and iPhone/iPad. Made from the logo automatically (square, white background, 512×512 px).", appIconMake: "Make again from the logo", appIconMaking: "Making the icon from the logo…", appIconDone: "App icon saved", appIconNoLogo: "Upload a main logo first; the app icon is made from it.", appIconNotReady: "Not available yet: release the new version (migration 0068) first", appIconNone: "No app icon yet — the favicon is used for now",
     title: "Branding", intro: "Logos change immediately, without a deploy. Files live in R2, metadata in D1.",
     logoMain: "Main logo", logoMobile: "Mobile logo", favicon: "Favicon (browser tab icon)", loginLogo: "Login page logo",
     hintLogo: "PNG/WebP with a transparent background, at least 160 px high", hintFavicon: "Square PNG, 512×512 px",
@@ -1157,6 +1159,7 @@ const zhCN: AdminCmsMessages = {
     latitude: "纬度", longitude: "经度", fixed: "默认语言 {lang} · 时区 {tz} · 货币 {currency}",
   },
   brand: {
+    appIconTitle: "应用图标（安装到手机）", appIconIntro: "将网站作为应用安装到 Android 和 iPhone/iPad 时，主屏幕上显示的图标。系统根据 Logo 自动生成（正方形、白色背景、512×512 px）。", appIconMake: "根据 Logo 重新生成", appIconMaking: "正在根据 Logo 生成图标…", appIconDone: "应用图标已保存", appIconNoLogo: "请先上传主 Logo，系统将据此生成应用图标。", appIconNotReady: "暂不可用：请先发布新版本（migration 0068）", appIconNone: "尚无应用图标——暂时使用 Favicon",
     title: "品牌", intro: "Logo 立即生效，无需重新部署。文件存于 R2，信息存于 D1。", logoMain: "主 Logo", logoMobile: "手机端 Logo",
     favicon: "Favicon（浏览器标签图标）", loginLogo: "登录页 Logo", hintLogo: "建议透明背景 PNG/WebP，高度至少 160 px",
     hintFavicon: "建议 512×512 px 正方形 PNG",

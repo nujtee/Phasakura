@@ -8,7 +8,7 @@ import {
 } from "../../shared/settings-types.ts";
 import { BOOKING_LAYOUTS, parseBookingLayout, parseLayout, THEME_LAYOUTS, type BookingLayout, THEME_PRESETS, validateThemeTokens, type ThemeLayout, type ThemePreset, type ThemeTokens } from "../../shared/theme.ts";
 import type { D1DatabaseLike } from "../env.ts";
-import { ConflictError, NotFoundError } from "../http/errors.ts";
+import { ConflictError, NotFoundError, ValidationError } from "../http/errors.ts";
 import type { SettingsRepository, ThemeVersionRow } from "../repositories/settings.repository.ts";
 import { newId } from "../security/tokens.ts";
 import { ID_PATTERN, Validator } from "../validation.ts";
@@ -125,7 +125,8 @@ export class SettingsService {
 
   async branding(actor: AuthContext, meta: RequestMeta): Promise<BrandingDto> {
     await this.authz.requirePermission(actor, "settings.branding", meta);
-    const row = (await this.repo.branding()) ?? {};
+    const [row0, icon] = await Promise.all([this.repo.branding(), this.repo.appIcon()]);
+    const row = row0 ?? {};
     const slot = (idCol: string, n: number) => ({
       assetId: (row[idCol] as string | null) ?? null,
       url: publicMediaUrl(row[`k${n}`] as string | null, this.mediaBaseUrl) ?? null,
@@ -139,6 +140,7 @@ export class SettingsService {
         favicon: slot("favicon_asset_id", 3),
         loginLogo: slot("login_logo_asset_id", 4),
       },
+      appIcon: icon ? { assetId: icon.assetId, url: publicMediaUrl(icon.key, this.mediaBaseUrl) ?? null } : null,
       updatedAt: (row.updated_at as string | null) ?? null,
     };
   }
@@ -164,6 +166,32 @@ export class SettingsService {
       this.repo.saveBrandingStatement(ids, actor.userId, iso(this.clock())),
       this.log.auditStatement(actor.userId, "UPDATE_BRANDING", "branding", "branding_settings",
         Object.fromEntries(BRANDING_SLOTS.map((s) => [s, before.slots[s].assetId])), ids, meta),
+    ]);
+    return this.branding(actor, meta);
+  }
+
+  /**
+   * The icon of the installed app (home screen on Android / iOS): a square PNG of at least 192 px, made from the
+   * logo by the admin's browser and uploaded as a LOGO image. null removes it (the manifest then uses the favicon).
+   */
+  async saveAppIcon(actor: AuthContext, body: Body, meta: RequestMeta): Promise<BrandingDto> {
+    await this.authz.requirePermission(actor, "settings.branding", meta);
+    const v = new Validator(body).allowOnly(["assetId"]);
+    const id = body.assetId === null ? null : v.string("assetId", { required: true, pattern: ID_PATTERN }) ?? null;
+    v.assertValid();
+    if (id) {
+      const asset = await this.repo.asset(id);
+      if (!asset || asset.status !== "ACTIVE" || asset.bucket !== "PUBLIC" || asset.parent_asset_id) v.errors.assetId = "MEDIA_NOT_FOUND";
+      else if (asset.purpose !== "LOGO") v.errors.assetId = "WRONG_MEDIA_PURPOSE";
+      else if (asset.mime_type !== "image/png" || !asset.width || asset.width !== asset.height || asset.width < 192) v.errors.assetId = "INVALID_VALUE";
+    }
+    v.assertValid();
+    const before = await this.repo.appIcon();
+    // Before migration 0068 there is nowhere to keep it.
+    if (before === undefined) throw new ValidationError({ assetId: "INVALID_VALUE" }, "Apply migration 0068 first");
+    await this.db.batch([
+      this.repo.saveAppIconStatement(id, actor.userId, iso(this.clock())),
+      this.log.auditStatement(actor.userId, "UPDATE_BRANDING", "branding", "branding_settings", { appIcon: before.assetId }, { appIcon: id }, meta),
     ]);
     return this.branding(actor, meta);
   }
