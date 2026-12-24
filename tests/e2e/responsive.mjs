@@ -325,6 +325,41 @@ await check("admin side menu: bold headings, a picture per entry, indented sub-p
   await ctx.close();
 });
 
+await check("install as an app: iPhone and Android phones get the how-to; the admin menu has its own button", async () => {
+  const IPHONE = "Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.5 Mobile/15E148 Safari/604.1";
+  const ANDROID = "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36";
+  for (const [name, ua, step] of [["iphone", IPHONE, "เพิ่มไปยังหน้าจอโฮม"], ["android", ANDROID, "ติดตั้งแอป"]]) {
+    const ctx = await browser.newContext({ ignoreHTTPSErrors: true, viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, locale: "th-TH", userAgent: ua });
+    const page = await ctx.newPage(); watch(page);
+    await page.goto(`${BASE}/th/`);
+    const button = page.locator(".site-footer .install-app");
+    await button.scrollIntoViewIfNeeded();
+    await button.click();
+    const dialog = page.locator("dialog.install-dlg[open]");
+    await dialog.getByText(step, { exact: false }).first().waitFor();
+    await page.screenshot({ path: `${SHOTS}/install-${name}.png` });
+    await dialog.getByRole("button", { name: "ปิด" }).click();
+    await ctx.close();
+  }
+  // Computers without Chrome's install offer: no button at all.
+  const desk = await browser.newContext({ ignoreHTTPSErrors: true, viewport: { width: 1280, height: 800 }, locale: "th-TH" });
+  const dp = await desk.newPage(); watch(dp);
+  await dp.goto(`${BASE}/th/`);
+  await dp.locator(".site-footer").waitFor();
+  assert(await dp.locator(".install-app").count() === 0, "no install button on a computer");
+  await desk.close();
+  // The admin on a phone: in the side menu.
+  const phone = await browser.newContext({ ignoreHTTPSErrors: true, viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, locale: "en-US",
+    userAgent: IPHONE, storageState: await adminCtx.storageState() });
+  const ap = await phone.newPage(); watch(ap);
+  await ap.goto(`${BASE}/en/admin`);
+  await ap.locator(".adm-topbar__menu").click();
+  await ap.locator("#adm-sidebar .install-app", { hasText: "Install admin app" }).waitFor();
+  await ap.waitForTimeout(400);
+  await ap.screenshot({ path: `${SHOTS}/install-admin-menu.png` });
+  await phone.close();
+});
+
 await check("no console or CSP errors", async () => {
   assert(consoleErrors.length === 0, consoleErrors.join("\n"));
 });

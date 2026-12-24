@@ -28,8 +28,16 @@ export type BrandingSlot = (typeof BRANDING_SLOTS)[number];
 
 export interface BrandingDto {
   slots: Record<BrandingSlot, { assetId: string | null; url: string | null; width: number | null; height: number | null }>;
+  /**
+   * Icon for "install as an app" (migration 0068): a square PNG made from the logo in the admin's browser.
+   * null before the migration has been applied.
+   */
+  appIcon: { assetId: string | null; url: string | null } | null;
   updatedAt: string | null;
 }
+
+/** Side of the app icon made from the logo (PNG, square). */
+export const APP_ICON_SIZE = 512;
 
 export interface ThemeVersionDto {
   id: string;

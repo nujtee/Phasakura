@@ -273,6 +273,7 @@ export function createApp(options: AppOptions = {}) {
     .put("/api/admin/settings/website", settings.saveWebsite)
     .get("/api/admin/settings/branding", settings.branding)
     .put("/api/admin/settings/branding", settings.saveBranding)
+    .put("/api/admin/settings/app-icon", settings.saveAppIcon)
     .get("/api/admin/settings/booking-cta", settings.bookingCta)
     .put("/api/admin/settings/booking-cta", settings.saveBookingCta)
     .get("/api/admin/settings/marketing", settings.marketing)

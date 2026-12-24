@@ -1,5 +1,6 @@
 import { useConsent } from "../consent/ConsentProvider.tsx";
 import { useI18n } from "../i18n/I18nProvider.tsx";
+import { InstallAppButton } from "../pwa/InstallApp.tsx";
 import { Link } from "../router/Router.tsx";
 import { useSite } from "../site/SiteProvider.tsx";
 import { FooterMap } from "./FooterMap.tsx";
@@ -53,7 +54,10 @@ export function Footer({ currentPage }: { currentPage: NavKey | null }) {
           </ul>
         </nav>
 
-        <LanguageSwitcher className="lang-switcher--footer" />
+        <div className="site-footer__end">
+          <LanguageSwitcher className="lang-switcher--footer" />
+          <InstallAppButton lang={locale.code} className="site-footer__install" />
+        </div>
       </div>
 
       <div className="container site-footer__legal">

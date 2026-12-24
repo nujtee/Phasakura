@@ -87,6 +87,7 @@ export class SiteService {
       bookingLayout: parseBookingLayout(record?.bookingLayout),
       favicon: publicMediaUrl(branding?.faviconKey, this.publicMediaBaseUrl) ?? null,
       loginLogo: publicMediaUrl(branding?.loginLogoKey, this.publicMediaBaseUrl) ?? null,
+      appIcon: publicMediaUrl(branding?.appIconKey, this.publicMediaBaseUrl) ?? null,
       contact: {
         phone: nonEmpty(record?.contact?.phone),
         email: nonEmpty(record?.contact?.email),

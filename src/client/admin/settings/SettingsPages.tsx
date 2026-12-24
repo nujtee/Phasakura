@@ -1,14 +1,14 @@
-import { useEffect, useState, type FormEvent, type ReactNode } from "react";
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import type { BookingSettingsDto } from "../../../shared/dashboard-types.ts";
 import { format } from "../../../shared/i18n/admin-messages.ts";
 import { LOCALES, type LocaleCode } from "../../../shared/i18n/locales.ts";
 import {
   BRANDING_SLOTS, CTA_ICONS, CTA_PAGES, ROBOTS_VALUES, SEO_PAGE_KEYS,
   type BookingCtaDto, type BrandingDto, type BrandingSlot, type MarketingDto, type SeoEntryDto, type SeoPageDto, type SeoPageKey,
-  type WebsiteSettingsDto,
+  type WebsiteSettingsDto, APP_ICON_SIZE,
 } from "../../../shared/settings-types.ts";
 import { pagePath } from "../../../shared/routes.ts";
-import { apiGet, apiRequest } from "../../api/client.ts";
+import { apiGet, apiRequest, apiUpload } from "../../api/client.ts";
 import { useAdmin } from "../AdminContext.tsx";
 import { CmsManager, ImageField, LangTabs, PageTabs } from "../cms/CmsKit.tsx";
 import { CtaButton } from "../../components/FloatingBookingCta.tsx";
@@ -215,7 +215,102 @@ export function BrandingPage() {
           <Button type="submit" busy={s.busy}>{t.common.save}</Button>
         </form>
       )}
+      {s.data && <AppIconCard data={s.data} onSaved={(d) => s.setData(d)} />}
     </section>
+  );
+}
+
+/**
+ * Square PNG from the logo, drawn in this browser: white background, the logo fitted into the middle 80 %
+ * (home screens round the corners and Android may crop to a circle).
+ */
+async function iconFromLogo(url: string): Promise<File> {
+  const res = await fetch(url, { credentials: "same-origin" });
+  if (!res.ok) throw new Error(`logo ${res.status}`);
+  const bitmap = await createImageBitmap(await res.blob());
+  try {
+    const size = APP_ICON_SIZE;
+    const canvas = document.createElement("canvas");
+    canvas.width = size;
+    canvas.height = size;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) throw new Error("canvas");
+    ctx.fillStyle = "#ffffff";
+    ctx.fillRect(0, 0, size, size);
+    const box = size * 0.8;
+    const scale = Math.min(box / bitmap.width, box / bitmap.height);
+    const w = bitmap.width * scale;
+    const h = bitmap.height * scale;
+    ctx.imageSmoothingQuality = "high";
+    ctx.drawImage(bitmap, (size - w) / 2, (size - h) / 2, w, h);
+    const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/png"));
+    if (!blob) throw new Error("png");
+    return new File([blob], "app-icon.png", { type: "image/png" });
+  } finally {
+    bitmap.close();
+  }
+}
+
+function AppIconCard({ data, onSaved }: { data: BrandingDto; onSaved: (d: BrandingDto) => void }) {
+  const { t, c } = useAdmin();
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState<Msg>(null);
+  const logo = data.slots.logoMain.url ?? data.slots.logoMobile.url;
+  const logoId = data.slots.logoMain.assetId ?? data.slots.logoMobile.assetId;
+  const ready = data.appIcon !== null;
+
+  async function make() {
+    if (!logo) return;
+    setBusy(true);
+    setMsg(null);
+    try {
+      const form = new FormData();
+      form.set("file", await iconFromLogo(logo));
+      form.set("purpose", "LOGO");
+      const asset = await apiUpload<{ id: string }>("/api/admin/media", form);
+      onSaved(await apiRequest<BrandingDto>("PUT", "/api/admin/settings/app-icon", { assetId: asset.id }));
+      setMsg({ kind: "success", text: c.brand.appIconDone });
+    } catch (err) {
+      setMsg({ kind: "error", text: detailMessage(t, err) });
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  // Made automatically: when there is a logo but no icon yet, and again whenever the logo is changed here.
+  const seenLogo = useRef<string | null | undefined>(undefined);
+  useEffect(() => {
+    if (!ready || !logoId) return;
+    if (seenLogo.current === undefined) {
+      seenLogo.current = logoId;
+      if (!data.appIcon?.assetId) void make();
+      return;
+    }
+    if (seenLogo.current !== logoId) {
+      seenLogo.current = logoId;
+      void make();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ready, logoId]);
+
+  return (
+    <div className="adm-card brand-appicon">
+      <h2 className="adm-h2">{c.brand.appIconTitle}</h2>
+      <p className="adm-muted adm-small">{c.brand.appIconIntro}</p>
+      {msg && <Alert kind={msg.kind}>{msg.text}</Alert>}
+      {!ready ? <p className="adm-small">{c.brand.appIconNotReady}</p> : (
+        <div className="brand-appicon__row">
+          {data.appIcon?.url
+            ? <img className="brand-appicon__img" src={data.appIcon.url} alt={c.brand.appIconTitle} width={96} height={96} />
+            : <div className="brand-appicon__img brand-appicon__img--none" aria-hidden="true" />}
+          <div>
+            {busy ? <p role="status">{c.brand.appIconMaking}</p> : !logo ? <p className="adm-small">{c.brand.appIconNoLogo}</p>
+              : !data.appIcon?.url && <p className="adm-small">{c.brand.appIconNone}</p>}
+            {logo && <Button variant="secondary" busy={busy} onClick={() => void make()}>{c.brand.appIconMake}</Button>}
+          </div>
+        </div>
+      )}
+    </div>
   );
 }
 

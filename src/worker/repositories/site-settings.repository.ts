@@ -23,6 +23,8 @@ export interface BrandingRecord {
   logoMobileHeight: number | null;
   faviconKey?: string | null;
   loginLogoKey?: string | null;
+  /** Installed-app icon (migration 0068). */
+  appIconKey?: string | null;
 }
 
 export interface CtaRecord {
@@ -207,6 +209,18 @@ export class D1SiteSettingsRepository implements SiteSettingsRepository {
         ).first<{ layout: string }>())?.layout ?? null;
       } catch (inner) {
         if (!notYet(inner)) throw inner;
+      }
+    }
+
+    // Migration 0068: the installed-app icon (no column before it → the manifest uses the favicon).
+    if (branding) {
+      try {
+        branding.appIconKey = (await this.db.prepare(
+          `SELECT a.object_key FROM branding_settings b
+             JOIN media_assets a ON a.id = b.app_icon_asset_id AND a.bucket = 'PUBLIC' AND a.status = 'ACTIVE' WHERE b.id = 1`,
+        ).first<{ object_key: string }>())?.object_key ?? null;
+      } catch (error) {
+        if (!notYet(error)) throw error;
       }
     }
 

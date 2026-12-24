@@ -86,8 +86,34 @@ export class SettingsRepository {
   }
 
   asset(id: string) {
-    return this.db.prepare("SELECT id, purpose, bucket, status, parent_asset_id FROM media_assets WHERE id = ?1").bind(id)
-      .first<{ id: string; purpose: string; bucket: string; status: string; parent_asset_id: string | null }>();
+    return this.db.prepare("SELECT id, purpose, bucket, status, parent_asset_id, mime_type, width, height FROM media_assets WHERE id = ?1").bind(id)
+      .first<{ id: string; purpose: string; bucket: string; status: string; parent_asset_id: string | null; mime_type: string; width: number | null; height: number | null }>();
+  }
+
+  /** The app icon (migration 0068); undefined before the column exists. */
+  async appIcon(): Promise<{ assetId: string | null; key: string | null } | undefined> {
+    try {
+      const row = await this.db
+        .prepare(
+          `SELECT b.app_icon_asset_id AS id, a.object_key AS k FROM branding_settings b
+             LEFT JOIN media_assets a ON a.id = b.app_icon_asset_id AND a.status = 'ACTIVE' AND a.bucket = 'PUBLIC'
+            WHERE b.id = 1`,
+        )
+        .first<{ id: string | null; k: string | null }>();
+      return { assetId: row?.id ?? null, key: row?.k ?? null };
+    } catch (error) {
+      if (/no such (column|table)/i.test(String(error))) return undefined;
+      throw error;
+    }
+  }
+
+  saveAppIconStatement(assetId: string | null, actorId: string, now: string) {
+    return this.db
+      .prepare(
+        `INSERT INTO branding_settings (id, app_icon_asset_id, updated_at, updated_by) VALUES (1, ?1, ?2, ?3)
+         ON CONFLICT (id) DO UPDATE SET app_icon_asset_id = excluded.app_icon_asset_id, updated_at = excluded.updated_at, updated_by = excluded.updated_by`,
+      )
+      .bind(assetId, now, actorId);
   }
 
   // ================================================================ booking CTA
