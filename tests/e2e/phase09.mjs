@@ -102,6 +102,18 @@ await check("calendar week shows multi-night booking", async () => {
   await pa.getByRole("tab", { name: "Month" }).click();
   await pa.waitForTimeout(500);
   if ((await pa.locator(".adm-cal thead th").count()) < 29) throw new Error("month view columns");
+  // On a phone the grid is compact: short rows and a narrow column of units, so more nights fit on screen.
+  const size = pa.viewportSize();
+  await pa.setViewportSize({ width: 390, height: 844 });
+  await pa.waitForTimeout(300);
+  const dims = await pa.evaluate(() => {
+    const row = document.querySelector(".adm-cal tbody tr");
+    const unit = document.querySelector(".adm-cal tbody .adm-cal__unit");
+    return { row: row?.getBoundingClientRect().height ?? 0, unit: unit?.getBoundingClientRect().width ?? 0 };
+  });
+  await pa.screenshot({ path: `${SHOTS}/g-admin-calendar-phone.png` });
+  if (dims.row > 44 || dims.unit > 100) throw new Error(`phone calendar not compact: ${JSON.stringify(dims)}`);
+  if (size) await pa.setViewportSize(size);
 });
 
 await check("calendar: select a whole row of next month, lock it with a reason, then unlock it", async () => {
