@@ -4770,12 +4770,13 @@
   .calp .adm-cal__lockbar .adm-btn { min-height: 34px; padding: 0 12px; font-size: 0.8125rem; }
   .calp .adm-calwrap { border-radius: 14px; margin-bottom: 14px; }
 
-  .calp .adm-cal { font-size: 0.75rem; }
+  /* Cells keep 13 px (dense admin tables); the bars inside are 12 px. */
+  .calp .adm-cal { font-size: 0.8125rem; }
   .calp .adm-cal th, .calp .adm-cal td { height: 34px; min-width: 52px; padding: 2px; }
   .calp .adm-cal thead th { height: 42px; padding: 2px; }
-  .adm-cal__wd { font-size: 0.625rem; }
+  .adm-cal__wd { font-size: 0.6875rem; }
   .adm-cal__dn { min-width: 22px; height: 22px; margin-top: 0; font-size: 0.8125rem; }
-  .calp .adm-cal thead .adm-cal__unit { font-size: 0.625rem; }
+  .calp .adm-cal thead .adm-cal__unit { font-size: 0.6875rem; }
 
   .calp .adm-cal .adm-cal__unit { min-width: 0; width: 64px; max-width: 84px; padding: 4px 8px; }
   .calp .adm-cal tbody .adm-cal__unit {
@@ -4789,14 +4790,14 @@
     text-overflow: ellipsis;
   }
   .calp .adm-cal tbody .adm-cal__unit .adm-cal__code { overflow: hidden; text-overflow: ellipsis; }
-  .adm-cal__code { font-size: 0.625rem; margin-top: 0; }
+  .adm-cal__code { font-size: 0.6875rem; margin-top: 0; }
 
   .calp .adm-cal td.adm-cal__night { padding: 3px 0; }
   .calp .adm-cal__night .adm-cal__link {
     height: 26px;
     max-width: 96px;
     padding: 0 6px;
-    font-size: 0.6875rem;
+    font-size: 0.75rem;
     font-weight: 600;
     white-space: nowrap;
     overflow: hidden;
@@ -4807,6 +4808,6 @@
   .calp .adm-cal__night--start .adm-cal__link { margin-left: 3px; border-top-left-radius: 8px; border-bottom-left-radius: 8px; }
   .calp .adm-cal__night--end .adm-cal__link { margin-right: 3px; border-top-right-radius: 8px; border-bottom-right-radius: 8px; }
   .calp .adm-cal td.adm-cal__blocked { font-size: 0.75rem; }
-  .calp .adm-cal__camp { font-size: 0.6875rem; }
+  .calp .adm-cal__camp { font-size: 0.8125rem; }
   .adm-cal__meter { margin-top: 3px; height: 3px; }
 }
