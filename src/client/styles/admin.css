@@ -4755,3 +4755,59 @@
   background: #fff;
 }
 .brand-appicon__img--none { background: repeating-linear-gradient(45deg, var(--color-border) 0 6px, transparent 6px 12px); }
+
+/* Booking calendar on a phone: compact — narrow unit column, short rows, slim bars, one-line toolbar. */
+@media (max-width: 640px) {
+  .calp-head { margin-bottom: 10px; gap: 8px; }
+  .calp-head .adm-h1 { font-size: 1.35rem; }
+  .calp-head__range { margin-top: 2px; font-size: 0.875rem; }
+  .calp .adm-toolbar { gap: 6px; width: 100%; align-items: center; }
+  .calp .adm-tabs { padding: 3px; }
+  .calp .adm-tab { min-height: 30px; padding: 0 10px; font-size: 0.8125rem; }
+  .calp .adm-toolbar > .adm-row { gap: 4px; margin-left: auto; }
+  .calp .adm-toolbar > .adm-row .adm-btn { min-height: 34px; min-width: 34px; padding: 0 10px; font-size: 0.8125rem; }
+  .calp .adm-cal__lockbar { margin: 0 0 8px; }
+  .calp .adm-cal__lockbar .adm-btn { min-height: 34px; padding: 0 12px; font-size: 0.8125rem; }
+  .calp .adm-calwrap { border-radius: 14px; margin-bottom: 14px; }
+
+  /* Cells keep 13 px (dense admin tables); the bars inside are 12 px. */
+  .calp .adm-cal { font-size: 0.8125rem; }
+  .calp .adm-cal th, .calp .adm-cal td { height: 34px; min-width: 52px; padding: 2px; }
+  .calp .adm-cal thead th { height: 42px; padding: 2px; }
+  .adm-cal__wd { font-size: 0.6875rem; }
+  .adm-cal__dn { min-width: 22px; height: 22px; margin-top: 0; font-size: 0.8125rem; }
+  .calp .adm-cal thead .adm-cal__unit { font-size: 0.6875rem; }
+
+  .calp .adm-cal .adm-cal__unit { min-width: 0; width: 64px; max-width: 84px; padding: 4px 8px; }
+  .calp .adm-cal tbody .adm-cal__unit {
+    min-width: 0;
+    padding: 4px 8px;
+    font-size: 0.75rem;
+    line-height: 1.2;
+    /* One line each: long unit names end in "…" (the full name is in the booking). */
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .calp .adm-cal tbody .adm-cal__unit .adm-cal__code { overflow: hidden; text-overflow: ellipsis; }
+  .adm-cal__code { font-size: 0.6875rem; margin-top: 0; }
+
+  .calp .adm-cal td.adm-cal__night { padding: 3px 0; }
+  .calp .adm-cal__night .adm-cal__link {
+    height: 26px;
+    max-width: 96px;
+    padding: 0 6px;
+    font-size: 0.75rem;
+    font-weight: 600;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    display: block;
+    line-height: 26px;
+  }
+  .calp .adm-cal__night--start .adm-cal__link { margin-left: 3px; border-top-left-radius: 8px; border-bottom-left-radius: 8px; }
+  .calp .adm-cal__night--end .adm-cal__link { margin-right: 3px; border-top-right-radius: 8px; border-bottom-right-radius: 8px; }
+  .calp .adm-cal td.adm-cal__blocked { font-size: 0.75rem; }
+  .calp .adm-cal__camp { font-size: 0.8125rem; }
+  .adm-cal__meter { margin-top: 3px; height: 3px; }
+}
