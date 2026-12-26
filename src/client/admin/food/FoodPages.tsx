@@ -350,8 +350,9 @@ export function FoodOrdersPage() {
                     {/* A cancelled dish is shown only when the cancelled orders are asked for. */}
                     {o.lines.filter((l) => !l.cancelled || status === "CANCELLED").map((l, i) => (
                       <li key={i} className={l.cancelled ? "adm-muted" : ""}>
-                        {l.name} × {l.quantity}
-                        {l.includedQuantity > 0 && ` (${format(c.orders.included, { n: l.includedQuantity })})`}
+                        {/* Set dishes count in sets ("× 1 set"); a line that comes wholly with the stay says just that. */}
+                        {l.name} × {l.pricingType === "PER_SET" ? format(c.orders.sets, { n: l.quantity }) : l.quantity}
+                        {l.includedQuantity > 0 && ` (${l.includedQuantity === l.quantity ? c.orders.includedAll : format(c.orders.included, { n: l.includedQuantity })})`}
                         {(l.servedDate !== o.serviceDate || (l.servedTime ?? null) !== (o.serviceTime ?? null)) && (
                           <strong> · {format(c.orders.servedAt, { when: [l.servedDate !== o.serviceDate ? dayFmt.format(new Date(`${l.servedDate}T00:00:00Z`)) : "", l.servedTime ?? ""].filter(Boolean).join(" ") })}</strong>
                         )}

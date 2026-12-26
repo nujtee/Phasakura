@@ -604,6 +604,8 @@ export class QuoteService {
       if (!option) continue;
       const adults = Math.min(persons, input.adults);
       const children = persons - adults;
+      // A set dish (e.g. a grill set for 3) comes as whole sets: 2 guests → 1 set, not "× 2".
+      const quantity = includedQuantity(option, persons);
       for (const serviceDate of this.serviceDates(category, nights)) {
         lines.push({
           dto: {
@@ -615,8 +617,8 @@ export class QuoteService {
             pricingType: option.pricing_type,
             adults,
             children,
-            quantity: persons,
-            includedQuantity: persons,
+            quantity,
+            includedQuantity: quantity,
             unitPriceSatang: option.price_satang,
             subtotalSatang: 0,
           },
@@ -890,4 +892,11 @@ function servedFields(serviceDate: string, category: FoodCategoryRow, option: Fo
   const at = servedAt(serviceDate, { time: category.service_time, dayOffset: category.service_day_offset },
     { time: option.service_time ?? null, dayOffset: option.service_day_offset ?? null });
   return { servedDate: at.date, servedTime: at.time };
+}
+
+/** How many of a dish come with the stay: persons for per-person dishes, whole sets for set dishes. */
+export function includedQuantity(option: { pricing_type: string; persons_per_set: number | null }, persons: number): number {
+  if (option.pricing_type !== "PER_SET") return persons;
+  const perSet = option.persons_per_set && option.persons_per_set > 0 ? option.persons_per_set : persons;
+  return Math.max(1, Math.ceil(persons / perSet));
 }
