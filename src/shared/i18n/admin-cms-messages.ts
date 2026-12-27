@@ -365,6 +365,8 @@ const th = {
     status: "สถานะ",
     persons: "{n} ที่",
     included: "รวมในที่พัก {n}",
+    includedAll: "รวมในที่พัก",
+    sets: "{n} ชุด",
     note: "หมายเหตุครัว",
     saveNote: "บันทึกหมายเหตุ",
     next: "ไปขั้นถัดไป: {status}",
@@ -857,7 +859,7 @@ const en: AdminCmsMessages = {
   },
   orders: {
     title: "Food orders", date: "Service date", category: "Category", status: "Status", persons: "{n} covers",
-    included: "Included {n}", note: "Kitchen note", saveNote: "Save note", next: "Next: {status}",
+    included: "Included {n}", includedAll: "included with the stay", sets: "{n} set(s)", note: "Kitchen note", saveNote: "Save note", next: "Next: {status}",
     unpaid: "Not paid yet — wait for confirmation before preparing", empty: "No food orders for this day", cancelledLine: "Cancelled",
     emptyRange: "No food orders in this period", servedAt: "served {when}", range: "View", range_day: "Day", range_month: "Month", range_year: "Year", range_custom: "Custom",
     month: "Month", year: "Year", now_day: "Today", now_month: "This month", now_year: "This year",
@@ -1146,7 +1148,7 @@ const zhCN: AdminCmsMessages = {
     perNight: "{n} 人/晚", anyOption: "该类别任意菜品",
   },
   orders: {
-    title: "餐饮订单", date: "供应日期", category: "类别", status: "状态", persons: "{n} 份", included: "含餐 {n}", note: "厨房备注",
+    title: "餐饮订单", date: "供应日期", category: "类别", status: "状态", persons: "{n} 份", included: "含餐 {n}", includedAll: "含在住宿内", sets: "{n} 套", note: "厨房备注",
     saveNote: "保存备注", next: "下一步：{status}", unpaid: "尚未付款 — 确认后再准备", empty: "当天没有餐饮订单", cancelledLine: "已取消",
     emptyRange: "该时段没有餐饮订单", servedAt: "{when} 供应", range: "查看", range_day: "按日", range_month: "按月", range_year: "按年", range_custom: "自定义",
     month: "月份", year: "年份", now_day: "今天", now_month: "本月", now_year: "今年",

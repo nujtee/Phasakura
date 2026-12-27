@@ -112,10 +112,31 @@ describe("migrations", () => {
     }
   });
 
+  /**
+   * Announced data corrections: a guard trigger is dropped for one UPDATE of existing rows and re-created
+   * right after it, in the same file (nothing deleted, no table dropped).
+   */
+  const DATA_CORRECTIONS = ["0069_included_set_meals.sql"];
+
+  it("data corrections re-create every guard they lift, and only update rows", () => {
+    for (const file of DATA_CORRECTIONS) {
+      const raw = readFileSync(join(MIGRATIONS_DIR, file), "utf8");
+      assert.match(raw, /DATA CORRECTION/, file);
+      const sql = raw.replace(/--.*$/gm, "");
+      const dropped = [...sql.matchAll(/\bDROP\s+TRIGGER\s+(\w+);/gi)].map((m) => m[1]!);
+      assert.ok(dropped.length > 0, file);
+      for (const trigger of dropped) {
+        assert.match(sql, new RegExp(`DROP TRIGGER ${trigger};\\s*UPDATE [^;]+;\\s*CREATE TRIGGER ${trigger}\\b`), `${trigger}: one UPDATE, then re-created`);
+      }
+      assert.doesNotMatch(sql, /\bINSERT\b|\bDELETE\b/i, file);
+    }
+  });
+
   it("contain no destructive statements (other than announced rebuilds)", () => {
     for (const file of migrationFiles().filter((f) => !ANNOUNCED_REBUILDS.includes(f))) {
       const sql = readFileSync(join(MIGRATIONS_DIR, file), "utf8").replace(/--.*$/gm, "");
-      assert.doesNotMatch(sql, TRIGGER_REPLACEMENTS.includes(file) ? /\bDROP\s+(TABLE|INDEX|VIEW)\b/i : /\bDROP\s+(TABLE|INDEX|VIEW|TRIGGER)\b/i, file);
+      const triggersMayGo = TRIGGER_REPLACEMENTS.includes(file) || DATA_CORRECTIONS.includes(file);
+      assert.doesNotMatch(sql, triggersMayGo ? /\bDROP\s+(TABLE|INDEX|VIEW)\b/i : /\bDROP\s+(TABLE|INDEX|VIEW|TRIGGER)\b/i, file);
       assert.doesNotMatch(sql, /\bALTER\s+TABLE\s+\w+\s+DROP\b/i, file);
       assert.doesNotMatch(sql, /\bDELETE\s+FROM\b/i, file);
     }

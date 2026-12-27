@@ -4,7 +4,10 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import type { FoodCatalogueDto, PublicBookingDto, QuoteDto } from "../../src/shared/booking-types.ts";
 import { normalizePhone } from "../../src/shared/booking-types.ts";
-import { childUnitPrice, nightPrice } from "../../src/worker/services/quote.service.ts";
+import { childUnitPrice, includedQuantity, nightPrice } from "../../src/worker/services/quote.service.ts";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { MIGRATIONS_DIR } from "../helpers/sqlite-d1.ts";
 import { generateBookingCode } from "../../src/worker/services/booking.service.ts";
 import { Harness } from "../helpers/harness.ts";
 
@@ -116,6 +119,37 @@ describe("quote", () => {
     assert.equal(q.accommodationSubtotalSatang, 700000);
     assert.equal(q.foodSubtotalSatang, 84000);
     assert.equal(q.totalSatang, 784000);
+  });
+
+  it("an included set dish comes as whole sets, not one per guest", async () => {
+    assert.equal(includedQuantity({ pricing_type: "PER_SET", persons_per_set: 3 }, 2), 1);
+    assert.equal(includedQuantity({ pricing_type: "PER_SET", persons_per_set: 2 }, 3), 2);
+    assert.equal(includedQuantity({ pricing_type: "PER_SET", persons_per_set: null }, 2), 1);
+    assert.equal(includedQuantity({ pricing_type: "PER_PERSON", persons_per_set: null }, 2), 2);
+
+    const h = new Harness({ seed: true });
+    // Sakura house: a grill set for 3 with the stay, for 2 persons a night.
+    h.db.run("UPDATE food_options SET persons_per_set = 3 WHERE id = 'dev_food_bbq_set'");
+    h.db.run("UPDATE included_meals SET food_category_id = 'dev_food_bbq', food_option_id = 'dev_food_bbq_set' WHERE id = 'dev_incl_sakura_breakfast'");
+    const q = (await quote(h, { adults: 2, children: 0 })).data;
+    const sets = q.food.filter((f) => f.includedQuantity > 0);
+    assert.ok(sets.length > 0);
+    assert.deepEqual(sets.map((f) => [f.quantity, f.includedQuantity, f.adults, f.subtotalSatang]), sets.map(() => [1, 1, 2, 0]), "1 set, for 2 guests");
+
+    // Bookings made before: "× 2" (one per guest) becomes 1 set; paid set lines are left alone.
+    const b = (await book(h, { adults: 2, children: 0, food: [{ optionId: "dev_food_bbq_set", serviceDate: "2027-02-02", quantity: 2 }] })).data;
+    const id = h.db.get<{ id: string }>("SELECT id FROM bookings WHERE booking_code = ?", b.bookingCode)!.id;
+    h.db.exec("DROP TRIGGER trg_booking_food_items_price_frozen");
+    h.db.run("UPDATE booking_food_items SET quantity = 2, included_quantity = 2 WHERE booking_id = ? AND included_quantity > 0", id);
+    h.db.exec(readFileSync(join(MIGRATIONS_DIR, "0007_food.sql"), "utf8").match(/CREATE TRIGGER trg_booking_food_items_price_frozen[\s\S]*?END;/)![0]);
+    h.db.exec(readFileSync(join(MIGRATIONS_DIR, "0069_included_set_meals.sql"), "utf8"));
+    const lines = h.db.all<{ quantity: number; included_quantity: number; subtotal_satang: number; adults: number }>(
+      "SELECT quantity, included_quantity, subtotal_satang, adults FROM booking_food_items WHERE booking_id = ? ORDER BY included_quantity DESC, service_date", id).map((r) => ({ ...r }));
+    assert.deepEqual(lines.filter((l) => l.included_quantity > 0).map((l) => [l.quantity, l.included_quantity, l.adults]), lines.filter((l) => l.included_quantity > 0).map(() => [1, 1, 2]));
+    const paid = lines.find((l) => l.included_quantity === 0)!;
+    assert.deepEqual([paid.quantity, paid.subtotal_satang], [2, 2 * 39900], "a paid set line keeps its quantity");
+    assert.throws(() => h.db.run("UPDATE booking_food_items SET quantity = 9 WHERE booking_id = ?", id), /SNAPSHOT_IMMUTABLE/, "the guard is back");
+    assert.throws(() => h.db.run("UPDATE booking_food_items SET food_option_id = 'dev_food_dinner_a' WHERE booking_id = ?", id), /SNAPSHOT_IMMUTABLE/);
   });
 
   it("caps included meals at the number of guests", async () => {
