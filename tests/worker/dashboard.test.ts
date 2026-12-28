@@ -180,6 +180,51 @@ describe("stay lifecycle: check-in / check-out / no-show", () => {
   });
 });
 
+describe("guests left early: give the nights back", () => {
+  it("frees a checked-out booking's room / tent and camping from today, once, and only for staff who edit bookings", async () => {
+    const h = new Harness({ seed: true });
+    const admin = await staff(h, ["bookings.view", "bookings.edit", "payments.verify", "dashboard.view"]);
+    const stay = await book(h, house("dev_house_01", "2027-01-10", "2027-01-13"));
+    const camp = await book(h, { checkIn: "2027-01-10", checkOut: "2027-01-12", adults: 2, stay: { kind: "CAMPING", tents: 2 } }, "0877777777");
+    await pay(h, admin, stay);
+    await pay(h, admin, camp);
+    const page = (code: string) => h.api<AdminBookingDto>("GET", `/api/admin/bookings/${code}`, { token: admin });
+    const release = (code: string, token = admin) => h.api<AdminBookingDto>("POST", `/api/admin/bookings/${code}/release-nights`, { token });
+
+    assert.equal((await page(stay.bookingCode)).data.releasable, null, "not checked out yet");
+    assert.equal((await release(stay.bookingCode)).error?.code, "BOOKING_STATUS_INVALID");
+    for (const b of [stay, camp]) {
+      for (const a of ["check-in", "check-out"]) {
+        assert.equal((await h.api("POST", `/api/admin/bookings/${b.bookingCode}/stay/${a}`, { token: admin })).status, 200);
+      }
+    }
+    assert.deepEqual((await page(stay.bookingCode)).data.releasable, { from: "2027-01-10", nights: 3 });
+    const tentsUsed = () => h.db.get<{ n: number }>("SELECT tents_used AS n FROM camping_night_inventory WHERE stay_date = '2027-01-11'")!.n;
+    assert.equal(tentsUsed(), 2);
+
+    const viewer = await staff(h, ["bookings.view"]);
+    assert.equal((await release(stay.bookingCode, viewer)).status, 403);
+
+    const done = await release(stay.bookingCode);
+    assert.equal(done.status, 200, JSON.stringify(done.body));
+    assert.equal(done.data.releasable, null);
+    assert.equal(done.data.status, "CHECKED_OUT", "still checked out; money unchanged");
+    assert.equal(done.data.totalSatang, stay.totalSatang);
+    const nights = h.db.get<{ n: number }>("SELECT COUNT(*) AS n FROM booking_unit_nights n JOIN bookings b ON b.id = n.booking_id WHERE b.booking_code = ?", stay.bookingCode)!.n;
+    assert.equal(nights, 0, "the house is free from today");
+    assert.equal((await release(stay.bookingCode)).error?.code, "NOTHING_TO_RELEASE", "once");
+    assert.equal(h.audits("RELEASE_NIGHTS").length, 1);
+    // The house can be booked again for tonight.
+    const again = await book(h, house("dev_house_01", "2027-01-10", "2027-01-11"), "0855555555");
+    assert.ok(again.bookingCode);
+
+    assert.equal((await release(camp.bookingCode)).status, 200);
+    assert.equal(tentsUsed(), 0, "camping tents back");
+    assert.equal((await release(camp.bookingCode)).error?.code, "NOTHING_TO_RELEASE");
+    assert.equal(tentsUsed(), 0, "not given back twice");
+  });
+});
+
 describe("payments list and booking settings", () => {
   it("lists payments with filters and keeps booking settings editable only with settings.website", async () => {
     const h = new Harness({ seed: true });

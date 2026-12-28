@@ -252,6 +252,7 @@ export function createApp(options: AppOptions = {}) {
     .get("/api/admin/calendar", dash.calendar)
     .get("/api/admin/payments", dash.payments)
     .post("/api/admin/bookings/:code/stay/:action", dash.stay)
+    .post("/api/admin/bookings/:code/release-nights", dash.releaseNights)
     .get("/api/admin/booking-settings", dash.bookingSettings)
     .put("/api/admin/booking-settings", dash.saveBookingSettings)
     // Food capacity & kitchen orders (spec §22, §24)

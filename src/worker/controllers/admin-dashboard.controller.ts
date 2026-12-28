@@ -61,6 +61,12 @@ export function adminDashboardController(services: ServicesFor) {
       if (!(STAY_ACTIONS as readonly string[]).includes(action)) throw new NotFoundError();
       return jsonOk(await services(ctx).bookings.adminStay(auth, code, action, requestMeta(ctx)), NO_STORE);
     }),
+    /** POST /api/admin/bookings/:code/release-nights — guests left early: their nights from today are free again. */
+    releaseNights: withAuth(services, async (ctx, auth) => {
+      const code = (ctx.params.code ?? "").toUpperCase();
+      if (!BOOKING_CODE_PATTERN.test(code)) throw new ValidationError({ code: "INVALID_FORMAT" });
+      return jsonOk(await services(ctx).bookings.releaseNights(auth, code, requestMeta(ctx)), NO_STORE);
+    }),
 
     bookingSettings: withAuth(services, async (ctx, auth) => jsonOk(await services(ctx).bookings.getSettings(auth, requestMeta(ctx)))),
 
