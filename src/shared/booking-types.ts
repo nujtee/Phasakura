@@ -527,6 +527,11 @@ export interface AdminBookingDto extends PublicBookingDto {
   payments: PaymentDto[];
   /** Check-in / check-out / no-show today (see shared/stay.ts). */
   stayActions: StayActionsDto;
+  /**
+   * Checked out before the check-out date and still holding nights from today on: staff can give them back
+   * (POST …/release-nights) so the room / tent shows free again. null otherwise.
+   */
+  releasable?: { from: string; nights: number } | null;
   /** Moves the guest asked for (migration 0045), newest first. */
   moveRequests?: MoveRequestDto[];
   /**

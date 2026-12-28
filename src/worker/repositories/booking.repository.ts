@@ -887,4 +887,87 @@ export class BookingRepository {
       this.db.prepare(`UPDATE booking_items SET status = 'CANCELLED' WHERE booking_id = ?1 AND status = 'ACTIVE' AND ${ended}`).bind(bookingId),
     ];
   }
+
+  /**
+   * Guests left early (CHECKED_OUT before the check-out date): give back the nights from `from` (today) on —
+   * rooms / VIP tents, own-tent camping, tarp areas — and the meals of those days the kitchen has not started.
+   * Earlier nights stay sold. Done once per booking: the first statement RETURNs the id only when it applies,
+   * and the RELEASE_NIGHTS audit row written in the same batch marks it done.
+   */
+  releaseFromStatements(bookingId: string, from: string, now: string): D1PreparedStatementLike[] {
+    const open = `EXISTS (SELECT 1 FROM bookings WHERE id = ?1 AND booking_status = 'CHECKED_OUT' AND check_out > ?2)
+      AND NOT EXISTS (SELECT 1 FROM audit_logs WHERE module = 'bookings' AND record_id = ?1 AND action = 'RELEASE_NIGHTS')`;
+    const until = "(SELECT check_out FROM bookings WHERE id = ?1)";
+    const notStarted = "('PENDING', 'CONFIRMED')";
+    return [
+      this.db.prepare(`UPDATE bookings SET updated_at = ?3 WHERE id = ?1 AND ${open} RETURNING id`).bind(bookingId, from, now),
+      this.db.prepare(`DELETE FROM booking_unit_nights WHERE booking_id = ?1 AND stay_date >= ?2 AND ${open}`).bind(bookingId, from),
+      this.db
+        .prepare(
+          `UPDATE camping_night_inventory
+              SET tents_used = MAX(0, tents_used - (SELECT COALESCE(SUM(quantity), 0) FROM booking_items
+                                                    WHERE booking_id = ?1 AND item_type = 'OWN_TENT' AND status = 'ACTIVE')),
+                  updated_at = ?3
+            WHERE stay_date >= ?2 AND stay_date < ${until} AND ${open}
+              AND EXISTS (SELECT 1 FROM booking_items WHERE booking_id = ?1 AND item_type = 'OWN_TENT' AND status = 'ACTIVE')`,
+        )
+        .bind(bookingId, from, now),
+      this.db
+        .prepare(
+          `UPDATE camping_tarp_night_inventory
+              SET tarps_used = MAX(0, tarps_used - (SELECT COALESCE(SUM(quantity), 0) FROM booking_tarps
+                                                    WHERE booking_id = ?1 AND status = 'ACTIVE')),
+                  updated_at = ?3
+            WHERE stay_date >= ?2 AND stay_date < ${until} AND ${open}
+              AND EXISTS (SELECT 1 FROM booking_tarps WHERE booking_id = ?1 AND status = 'ACTIVE')`,
+        )
+        .bind(bookingId, from, now),
+      // Meals from today the kitchen has not started: capacity back first (it reads the orders), then the lines, then the orders.
+      this.db
+        .prepare(
+          `UPDATE food_daily_capacity
+              SET used_quantity = MAX(0, used_quantity - (SELECT o.capacity_reserved FROM food_orders o
+                                                          WHERE o.booking_id = ?1 AND o.food_category_id = food_daily_capacity.food_category_id
+                                                            AND o.service_date = food_daily_capacity.service_date)),
+                  updated_at = ?3
+            WHERE service_date >= ?2 AND ${open}
+              AND EXISTS (SELECT 1 FROM food_orders o
+                           WHERE o.booking_id = ?1 AND o.food_category_id = food_daily_capacity.food_category_id
+                             AND o.service_date = food_daily_capacity.service_date AND o.capacity_reserved > 0 AND o.status IN ${notStarted})`,
+        )
+        .bind(bookingId, from, now),
+      this.db
+        .prepare(
+          `UPDATE booking_food_items SET status = 'CANCELLED'
+            WHERE booking_id = ?1 AND status = 'ACTIVE' AND service_date >= ?2 AND ${open}
+              AND food_order_id IN (SELECT id FROM food_orders WHERE booking_id = ?1 AND status IN ${notStarted})`,
+        )
+        .bind(bookingId, from),
+      this.db
+        .prepare(
+          `UPDATE food_orders SET capacity_reserved = 0, status = 'CANCELLED', status_changed_at = ?3, updated_at = ?3
+            WHERE booking_id = ?1 AND service_date >= ?2 AND status IN ${notStarted} AND ${open}`,
+        )
+        .bind(bookingId, from, now),
+    ];
+  }
+
+  /** What a checked-out booking still holds from `from` on (rooms, camping, tarp), unless already given back. */
+  async heldFrom(bookingId: string, from: string): Promise<{ nights: number; released: boolean }> {
+    const row = await this.db
+      .prepare(
+        `SELECT
+           (SELECT COUNT(*) FROM booking_unit_nights WHERE booking_id = ?1 AND stay_date >= ?2) AS unit_nights,
+           (SELECT CAST(julianday(check_out) - julianday(?2) AS INTEGER) FROM bookings WHERE id = ?1) AS days_left,
+           EXISTS (SELECT 1 FROM booking_items WHERE booking_id = ?1 AND item_type = 'OWN_TENT' AND status = 'ACTIVE') AS camping,
+           EXISTS (SELECT 1 FROM audit_logs WHERE module = 'bookings' AND record_id = ?1 AND action = 'RELEASE_NIGHTS') AS released`,
+      )
+      .bind(bookingId, from)
+      .first<{ unit_nights: number; days_left: number | null; camping: number; released: number }>();
+    const released = Boolean(row?.released);
+    const days = Math.max(0, row?.days_left ?? 0);
+    const nights = released ? 0 : Math.max(row?.unit_nights ?? 0, row?.camping ? days : 0);
+    return { nights, released };
+  }
+
 }

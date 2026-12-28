@@ -789,6 +789,29 @@ export class BookingService {
     return this.toAdmin((await this.repo.findByCode(row.booking_code))!);
   }
 
+  /**
+   * The guests left early: a CHECKED_OUT booking gives back its nights from today on (room / VIP tent, own-tent
+   * camping, tarp area) and the meals of those days the kitchen has not started, so they can be sold again.
+   * Nights before today stay sold; money is not changed (any refund is staff's call). Once per booking.
+   */
+  async releaseNights(actor: AuthContext, code: string, meta: RequestMeta): Promise<AdminBookingDto> {
+    await this.authz.requirePermission(actor, "bookings.edit", meta);
+    const row = await this.findOr404(code);
+    if (row.booking_status !== "CHECKED_OUT") throw new ConflictError("Only a checked-out booking gives nights back", "BOOKING_STATUS_INVALID");
+    const today = todayIn(await this.quotes.timezone(), this.clock());
+    if (today >= row.check_out) throw new ConflictError("The stay has already ended", "STAY_ENDED");
+    const held = await this.repo.heldFrom(row.id, today);
+    if (held.released || held.nights === 0) throw new ConflictError("Nothing is held from today on", "NOTHING_TO_RELEASE");
+    const now = iso(this.clock());
+    const results = await this.db.batch([
+      ...this.repo.releaseFromStatements(row.id, today, now),
+      this.log.auditStatement(actor.userId, "RELEASE_NIGHTS", "bookings", row.id, { checkOut: row.check_out },
+        { bookingCode: row.booking_code, from: today, nights: held.nights }, meta),
+    ]);
+    if (!results[0]?.results.length) throw new ConflictError("The booking changed meanwhile, please reload", "BOOKING_CHANGED");
+    return this.toAdmin((await this.repo.findByCode(row.booking_code))!);
+  }
+
   // ================================================================ admin: the rest of a deposit, at reception
 
   /** What a deposit booking still owes, and the account / PromptPay QR to show the guest. */
@@ -1694,6 +1717,7 @@ export class BookingService {
   }
 
   private async toAdmin(row: BookingRow): Promise<AdminBookingDto> {
+    const today = todayIn(await this.quotes.timezone(), this.clock());
     const [snapshot, payments, modeToday, moves] = await Promise.all([
       this.payments.snapshot(row.id), this.payments.payments(row.id),
       row.deposit_satang !== null ? currentPaymentMode(this.db, row.id) : Promise.resolve(null),
@@ -1728,7 +1752,10 @@ export class BookingService {
       cancelledAt: row.cancelled_at,
       cancelReason: row.cancel_reason,
       updatedAt: row.updated_at,
-      stayActions: stayActions(row.booking_status, row.check_in, row.check_out, todayIn(await this.quotes.timezone(), this.clock())),
+      stayActions: stayActions(row.booking_status, row.check_in, row.check_out, today),
+      releasable: row.booking_status === "CHECKED_OUT" && today < row.check_out
+        ? await this.repo.heldFrom(row.id, today).then((h) => (h.nights > 0 ? { from: today, nights: h.nights } : null))
+        : null,
     };
   }
 }

@@ -90,6 +90,7 @@ export function BookingDetailPage({ code }: { code: string }) {
             : <StayButtons code={b.bookingCode} checkIn={b.checkIn} actions={b.stayActions} balanceSatang={b.status === "CONFIRMED" ? b.balanceSatang : 0} onDone={stayChanged} />}
         </div>
       )}
+      {can("bookings.edit") && b.releasable && <ReleaseNights booking={b} onDone={stayChanged} />}
       {error && <Alert kind="error">{error}</Alert>}
 
       <div className="adm-grid2">
@@ -264,5 +265,40 @@ export function BookingDetailPage({ code }: { code: string }) {
         </div>
       )}
     </section>
+  );
+}
+
+/** Guests left early: give the nights from today back so the room / tent can be booked again. */
+function ReleaseNights({ booking, onDone }: { booking: AdminBookingDto; onDone: (next: AdminBookingDto, message: string) => void }) {
+  const { t, c } = useAdmin();
+  const stayDate = useStayDate();
+  const [open, setOpen] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+  const r = booking.releasable!;
+  const date = stayDate(r.from);
+  async function release() {
+    setBusy(true);
+    setErr(null);
+    try {
+      const next = await apiRequest<AdminBookingDto>("POST", `/api/admin/bookings/${encodeURIComponent(booking.bookingCode)}/release-nights`, {});
+      setOpen(false);
+      onDone(next, format(c.stay.releaseDone, { date }));
+    } catch (e) {
+      setErr(detailMessage(t, e));
+      setOpen(false);
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <div className="adm-card adm-release" role="group" aria-labelledby="release-h">
+      <h2 className="adm-h2" id="release-h">{c.stay.releaseTitle}</h2>
+      <p>{format(c.stay.releaseIntro, { n: r.nights, date })}</p>
+      {err && <Alert kind="error">{err}</Alert>}
+      <Button busy={busy} onClick={() => setOpen(true)}>🔓 {c.stay.releaseButton}</Button>
+      <ConfirmDialog open={open} message={format(c.stay.releaseConfirm, { date })} confirmLabel={c.stay.releaseButton}
+        onConfirm={() => void release()} onCancel={() => setOpen(false)} />
+    </div>
   );
 }

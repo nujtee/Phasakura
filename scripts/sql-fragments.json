@@ -34,8 +34,11 @@
     "extra",
     "feeColumns",
     "feeValues",
+    "notStarted",
+    "open",
     "served.date",
     "served.time",
+    "until",
     "where"
   ],
   "src/worker/repositories/center.repository.ts": [
