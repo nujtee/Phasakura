@@ -204,6 +204,24 @@ export function CalendarPage() {
     const date = new Date(`${d}T00:00:00Z`);
     return <><span className="adm-cal__wd">{weekday.format(date)}</span> <span className="adm-cal__dn">{dayNum.format(date)}</span></>;
   };
+  /**
+   * Who is in for a night: camping tents and house / VIP-tent bookings staying that night, split into
+   * checked in, awaiting check-in (confirmed) and already checked out. Shown for today and past nights.
+   */
+  const tally = (d: string) => {
+    const t0 = { tentsIn: 0, tentsWaiting: 0, tentsLeft: 0, roomsIn: 0, roomsWaiting: 0, roomsLeft: 0 };
+    for (const b of data?.bookings ?? []) {
+      if (!(b.checkIn <= d && d < b.checkOut)) continue;
+      const stays = b.stays.length ? b.stays : [{ type: b.itemType, name: b.itemName, quantity: b.quantity }];
+      const tents = stays.filter((x) => x.type === "OWN_TENT").reduce((n, x) => n + x.quantity, 0);
+      const rooms = stays.some((x) => x.type !== "OWN_TENT");
+      const k = b.status === "CHECKED_IN" ? "In" : b.status === "CHECKED_OUT" ? "Left" : b.status === "CONFIRMED" ? "Waiting" : null;
+      if (!k) continue;
+      t0[`tents${k}`] += tents;
+      if (rooms) t0[`rooms${k}`] += 1;
+    }
+    return t0;
+  };
   const weekend = (d: string) => { const w = new Date(`${d}T00:00:00Z`).getUTCDay(); return w === 0 || w === 6; };
   const title = data ? (data.dates.length > 1 ? stayRange(data.from, addDays(data.to, -1)) : stayDate(data.from)) : "";
 
@@ -272,6 +290,35 @@ export function CalendarPage() {
       {data && (
         <>
           <h2 className="visually-hidden">{title}</h2>
+          {(() => {
+            // The night in view that matters at reception: today if shown, else the view's single past day.
+            const night = data.dates.includes(data.today) ? data.today : data.dates.length === 1 && data.dates[0]! < data.today ? data.dates[0]! : null;
+            if (!night) return null;
+            const tt = tally(night);
+            const rooms = tt.roomsIn + tt.roomsWaiting + tt.roomsLeft;
+            const tents = tt.tentsIn + tt.tentsWaiting + tt.tentsLeft;
+            if (rooms + tents === 0) return null;
+            const stat = (label: string, n: number, total: number, waiting: number, left: number, unit: string) => (
+              <div className="calp-tonight__stat">
+                <span className="calp-tonight__label">{label}</span>
+                <strong className="calp-tonight__value">{format(c.cal.ofTotal, { n, total })} <small>{unit}</small></strong>
+                <span className="calp-tonight__bar" aria-hidden="true"><span style={{ width: `${total ? Math.round((n / total) * 100) : 0}%` }} /></span>
+                <span className="calp-tonight__sub">
+                  {waiting > 0 && <span className="calp-tonight__wait">{format(c.cal.waitingN, { n: waiting })}</span>}
+                  {left > 0 && <span className="adm-muted">{format(c.cal.leftN, { n: left })}</span>}
+                </span>
+              </div>
+            );
+            return (
+              <section className="calp-tonight" aria-label={format(c.cal.tonightTitle, { date: stayDate(night) })}>
+                <h3 className="calp-tonight__title">{format(c.cal.tonightTitle, { date: stayDate(night) })}</h3>
+                <div className="calp-tonight__grid">
+                  {rooms > 0 && stat(c.cal.arrivedRooms, tt.roomsIn, rooms, tt.roomsWaiting, tt.roomsLeft, c.cal.bookingsUnit)}
+                  {tents > 0 && stat(c.cal.arrivedTents, tt.tentsIn, tents, tt.tentsWaiting, tt.tentsLeft, c.cal.tentsUnit)}
+                </div>
+              </section>
+            );
+          })()}
           <div className="adm-tablewrap adm-calwrap" ref={wrapRef}>
             <table className={`adm-cal${picking ? " adm-cal--picking" : ""}`}>
               <thead>
@@ -348,6 +395,15 @@ export function CalendarPage() {
                         {!n.closed && n.max > 0 && (
                           <span className="adm-cal__meter" aria-hidden="true"><span style={{ width: `${Math.min(100, Math.round((n.used / n.max) * 100))}%` }} /></span>
                         )}
+                        {n.date <= data.today && n.used > 0 && (() => {
+                          const tt = tally(n.date);
+                          return (
+                            <span className="adm-cal__arrivals">
+                              <span className="adm-cal__in">{format(c.cal.campArrived, { n: tt.tentsIn })}</span>
+                              {tt.tentsWaiting > 0 && <span className="adm-cal__wait">{format(c.cal.campWaiting, { n: tt.tentsWaiting })}</span>}
+                            </span>
+                          );
+                        })()}
                       </>;
                       const cls = `adm-cal__camp${n.date === data.today ? " adm-cal__today" : ""}${n.closed ? " adm-cal__camp--closed" : n.used >= n.max ? " adm-cal__camp--full" : ""}${n.override ? " adm-cal__camp--override" : ""}`;
                       const tip = [n.closed ? c.cal.campClosedTitle : null, n.override ? format(c.cal.tentsOverride, { max: data.camping.defaultMax }) : null].filter(Boolean).join(" · ") || undefined;

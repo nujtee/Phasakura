@@ -419,6 +419,12 @@ await check("dashboard arrivals: check in straight from the list; bookings list:
   // Arrivals offer check-in / no-show only: a guest just checked in is not one click from checking out.
   if (await pa.getByRole("button", { name: `Check out ${C.bookingCode}` }).count()) throw new Error("check-out offered in arrivals");
   await pa.screenshot({ path: `${SHOTS}/g-admin-dashboard-stay.png`, fullPage: true });
+  // The calendar says who is in tonight: checked in vs still to come.
+  await pa.goto(`${BASE}/en/admin/calendar`);
+  const tonight = pa.locator(".calp-tonight");
+  await tonight.getByText(/checked in/).first().waitFor();
+  if (!/\d+ of \d+/.test(await tonight.innerText())) throw new Error("no 'n of total' in tonight's summary");
+  await tonight.screenshot({ path: `${SHOTS}/g-admin-calendar-tonight.png` });
 
   await pa.goto(`${BASE}/en/admin/bookings`);
   const row = pa.locator("tbody tr", { hasText: C.bookingCode });
