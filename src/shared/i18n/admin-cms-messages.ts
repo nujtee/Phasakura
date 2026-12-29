@@ -258,6 +258,10 @@ const th = {
   },
   bkSlip: { check: "ตรวจสลิป", waiting: "มีสลิปรอตรวจ {n} รายการ", waitingHint: "กด “ตรวจสลิป” ที่แถวการจองเพื่อดูสลิปและอนุมัติได้ที่นี่", openQueue: "ดูทั้งหมดในหน้าตรวจสลิป" },
   cal: {
+    tonightTitle: "เข้าพักคืนวันที่ {date}",
+    arrivedRooms: "บ้าน / เต็นท์ VIP เช็กอินแล้ว", arrivedTents: "ลานกางเต็นท์ เช็กอินแล้ว",
+    ofTotal: "{n} จาก {total}", waitingN: "รอเช็กอิน {n}", leftN: "เช็กเอาต์แล้ว {n}",
+    campArrived: "✓ {n}", campWaiting: "รอ {n}", tentsUnit: "เต็นท์", bookingsUnit: "การจอง",
     title: "ปฏิทินการจอง",
     day: "วัน",
     week: "สัปดาห์",
@@ -821,6 +825,10 @@ const en: AdminCmsMessages = {
   },
   bkSlip: { check: "Check slip", waiting: "{n} slip(s) waiting for a check", waitingHint: "Tap “Check slip” on a booking to see the slip and approve it here.", openQueue: "All in Slips" },
   cal: {
+    tonightTitle: "Staying the night of {date}",
+    arrivedRooms: "Houses / VIP tents checked in", arrivedTents: "Camping checked in",
+    ofTotal: "{n} of {total}", waitingN: "{n} awaiting check-in", leftN: "{n} checked out",
+    campArrived: "✓ {n}", campWaiting: "{n} to come", tentsUnit: "tents", bookingsUnit: "bookings",
     title: "Booking calendar", day: "Day", week: "Week", month: "Month", custom: "Custom", unit: "Unit", camping: "Camping",
     tents: "{used}/{max} tents", blocked: "Closed: {reason}", legend: "Legend", bookingsInRange: "Bookings in this range",
     noBookings: "No bookings in this range", nights: "{n} nights", guests: "{adults} adults {children} children",
@@ -1126,6 +1134,10 @@ const zhCN: AdminCmsMessages = {
   },
   bkSlip: { check: "核对凭证", waiting: "有 {n} 张凭证待核对", waitingHint: "点击预订行上的“核对凭证”即可在此查看并批准。", openQueue: "在凭证核对页查看全部" },
   cal: {
+    tonightTitle: "{date} 当晚入住",
+    arrivedRooms: "房屋 / VIP 帐篷已入住", arrivedTents: "露营区已入住",
+    ofTotal: "{n} / {total}", waitingN: "待入住 {n}", leftN: "已退房 {n}",
+    campArrived: "✓ {n}", campWaiting: "待 {n}", tentsUnit: "顶帐篷", bookingsUnit: "个预订",
     title: "预订日历", day: "日", week: "周", month: "月", custom: "自定义", unit: "住宿", camping: "露营区", tents: "{used}/{max} 顶帐篷",
     blocked: "关闭：{reason}", legend: "图例", bookingsInRange: "此期间的预订", noBookings: "此期间无预订", nights: "{n} 晚",
     guests: "{adults} 成人 {children} 儿童", rangeHint: "最多 62 天",

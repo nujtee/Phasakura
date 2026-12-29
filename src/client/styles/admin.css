@@ -4811,3 +4811,31 @@
   .calp .adm-cal__camp { font-size: 0.8125rem; }
   .adm-cal__meter { margin-top: 3px; height: 3px; }
 }
+
+/* Booking calendar: who is in tonight (checked in / awaiting / left). */
+.calp-tonight {
+  margin: 0 0 14px;
+  padding: 14px 16px;
+  border: 1px solid var(--calp-line);
+  border-radius: var(--calp-radius);
+  background: var(--color-surface);
+  box-shadow: var(--calp-shadow);
+}
+.calp-tonight__title { margin: 0 0 10px; font-size: 0.95rem; font-weight: 700; color: var(--color-heading); }
+.calp-tonight__grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px 20px; }
+.calp-tonight__stat { display: grid; gap: 4px; }
+.calp-tonight__label { font-size: 0.8125rem; font-weight: 600; color: var(--color-muted); }
+.calp-tonight__value { font-size: 1.5rem; letter-spacing: -0.01em; font-variant-numeric: tabular-nums; color: var(--color-heading); }
+.calp-tonight__value small { font-size: 0.8125rem; font-weight: 600; color: var(--color-muted); }
+.calp-tonight__bar { display: block; height: 6px; border-radius: 999px; background: color-mix(in srgb, var(--color-border) 70%, transparent); overflow: hidden; }
+.calp-tonight__bar > span { display: block; height: 100%; border-radius: inherit; background: var(--color-success); }
+.calp-tonight__sub { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 0.8125rem; }
+.calp-tonight__wait { font-weight: 700; color: color-mix(in srgb, var(--color-warning) 75%, #000); }
+.adm-cal__arrivals { display: flex; justify-content: center; gap: 6px; margin-top: 4px; font-size: 0.75rem; font-weight: 700; white-space: nowrap; }
+.adm-cal__in { color: var(--color-success); }
+.adm-cal__wait { color: color-mix(in srgb, var(--color-warning) 75%, #000); }
+@media (max-width: 640px) {
+  .calp-tonight { padding: 10px 12px; margin-bottom: 10px; }
+  .calp-tonight__value { font-size: 1.2rem; }
+  .adm-cal__arrivals { margin-top: 2px; gap: 4px; }
+}
