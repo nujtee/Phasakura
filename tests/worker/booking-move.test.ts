@@ -170,6 +170,32 @@ describe("change the stay dates (same nights, same price)", () => {
   });
 });
 
+describe("change the dates of a stay already checked in", () => {
+  it("staff move it; it goes back to confirmed (awaiting check-in on the new day); checked-out stays do not move", async () => {
+    const { h, admin, move } = await setup();
+    const b = await book(h, { checkIn: "2027-01-10", checkOut: "2027-01-11" });
+    h.db.run("UPDATE bookings SET booking_status = 'CONFIRMED', payment_status = 'VERIFIED' WHERE booking_code = ?", b.bookingCode);
+    assert.equal((await h.api("POST", `/api/admin/bookings/${b.bookingCode}/stay/check-in`, { token: admin })).status, 200);
+
+    const moved = await move(b.bookingCode, "2027-01-15");
+    assert.equal(moved.status, 200, JSON.stringify(moved.body));
+    assert.equal(moved.data.status, "CONFIRMED");
+    assert.equal(moved.data.checkIn, "2027-01-15");
+    assert.equal(moved.data.stayActions.checkIn, "NOT_YET");
+    assert.deepEqual(rows(h, "SELECT stay_date FROM booking_unit_nights n JOIN bookings b ON b.id = n.booking_id WHERE b.booking_code = ?", b.bookingCode), [{ stay_date: "2027-01-15" }]);
+    const audit = rows(h, "SELECT old_value, new_value FROM audit_logs WHERE action = 'MOVE_BOOKING'").at(-1)!;
+    assert.match(String(audit.old_value), /"status":"CHECKED_IN"/);
+    assert.match(String(audit.new_value), /"status":"CONFIRMED"/);
+
+    const c = await book(h, { checkIn: "2027-01-10", checkOut: "2027-01-11", stay: { kind: "UNIT", unitId: "dev_house_02" } });
+    h.db.run("UPDATE bookings SET booking_status = 'CONFIRMED', payment_status = 'VERIFIED' WHERE booking_code = ?", c.bookingCode);
+    for (const a of ["check-in", "check-out"]) {
+      assert.equal((await h.api("POST", `/api/admin/bookings/${c.bookingCode}/stay/${a}`, { token: admin })).status, 200);
+    }
+    assert.equal((await move(c.bookingCode, "2027-01-16")).error?.code, "BOOKING_STATUS_INVALID");
+  });
+});
+
 describe("change dates → another room when the booked one is taken (migration 0042)", () => {
   const roomsOn = (h: Harness, admin: string, code: string, checkIn: string) =>
     h.api<BookingMoveRoomsDto>("GET", `/api/admin/bookings/${code}/move-rooms?checkIn=${checkIn}`, { token: admin });
