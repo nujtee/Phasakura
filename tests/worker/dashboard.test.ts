@@ -141,13 +141,13 @@ describe("stay lifecycle: check-in / check-out / no-show", () => {
     // The admin gets the same rules to show its buttons: list rows, the booking page, dashboard arrivals.
     const list = await h.api<{ items: AdminBookingSummaryDto[] }>("GET", "/api/admin/bookings?limit=10", { token: admin });
     const gates = Object.fromEntries(list.data.items.map((r) => [r.bookingCode, r.stayActions]));
-    assert.deepEqual(gates[today.bookingCode], { checkIn: "OK", noShow: "OK", checkOut: null });
-    assert.deepEqual(gates[future.bookingCode], { checkIn: "NOT_YET", noShow: "NOT_YET", checkOut: null });
-    assert.deepEqual(gates[pending.bookingCode], { checkIn: null, noShow: null, checkOut: null });
+    assert.deepEqual(gates[today.bookingCode], { checkIn: "OK", noShow: "OK", checkOut: null, undoCheckIn: null });
+    assert.deepEqual(gates[future.bookingCode], { checkIn: "NOT_YET", noShow: "NOT_YET", checkOut: null, undoCheckIn: null });
+    assert.deepEqual(gates[pending.bookingCode], { checkIn: null, noShow: null, checkOut: null, undoCheckIn: null });
     const page = await h.api<AdminBookingDto>("GET", `/api/admin/bookings/${future.bookingCode}`, { token: admin });
-    assert.deepEqual(page.data.stayActions, { checkIn: "NOT_YET", noShow: "NOT_YET", checkOut: null });
+    assert.deepEqual(page.data.stayActions, { checkIn: "NOT_YET", noShow: "NOT_YET", checkOut: null, undoCheckIn: null });
     const dash = await h.api<DashboardDto>("GET", "/api/admin/dashboard", { token: admin });
-    assert.deepEqual(dash.data.arrivals?.find((r) => r.bookingCode === today.bookingCode)?.stayActions, { checkIn: "OK", noShow: "OK", checkOut: null });
+    assert.deepEqual(dash.data.arrivals?.find((r) => r.bookingCode === today.bookingCode)?.stayActions, { checkIn: "OK", noShow: "OK", checkOut: null, undoCheckIn: null });
 
     const notPaid = await h.api("POST", `/api/admin/bookings/${pending.bookingCode}/stay/check-in`, { token: admin });
     assert.equal(notPaid.error?.code, "BOOKING_STATUS_INVALID");
@@ -162,13 +162,23 @@ describe("stay lifecycle: check-in / check-out / no-show", () => {
     const inRes = await h.api<AdminBookingDto>("POST", `/api/admin/bookings/${today.bookingCode}/stay/check-in`, { token: admin });
     assert.equal(inRes.status, 200, JSON.stringify(inRes.body));
     assert.equal(inRes.data.status, "CHECKED_IN");
-    assert.deepEqual(inRes.data.stayActions, { checkIn: null, noShow: null, checkOut: "OK" });
+    assert.deepEqual(inRes.data.stayActions, { checkIn: null, noShow: null, checkOut: "OK", undoCheckIn: "OK" });
     const again = await h.api("POST", `/api/admin/bookings/${today.bookingCode}/stay/check-in`, { token: admin });
     assert.equal(again.error?.code, "BOOKING_STATUS_INVALID");
+    // Pressed by mistake: back to confirmed (awaiting check-in), then in again.
+    assert.equal((await h.api("POST", `/api/admin/bookings/${today.bookingCode}/stay/undo-check-in`, { token: viewer })).status, 403);
+    const undo = await h.api<AdminBookingDto>("POST", `/api/admin/bookings/${today.bookingCode}/stay/undo-check-in`, { token: admin });
+    assert.equal(undo.status, 200, JSON.stringify(undo.body));
+    assert.equal(undo.data.status, "CONFIRMED");
+    assert.deepEqual(undo.data.stayActions, { checkIn: "OK", noShow: "OK", checkOut: null, undoCheckIn: null });
+    assert.equal(h.audits("UNDO_CHECK_IN").length, 1);
+    assert.equal((await h.api("POST", `/api/admin/bookings/${today.bookingCode}/stay/undo-check-in`, { token: admin })).error?.code, "BOOKING_STATUS_INVALID");
+    assert.equal((await h.api("POST", `/api/admin/bookings/${today.bookingCode}/stay/check-in`, { token: admin })).status, 200);
     const outRes = await h.api<AdminBookingDto>("POST", `/api/admin/bookings/${today.bookingCode}/stay/check-out`, { token: admin });
     assert.equal(outRes.data.status, "CHECKED_OUT");
-    assert.equal(h.audits("CHECK_IN").length, 1);
+    assert.equal(h.audits("CHECK_IN").length, 2);
     assert.equal(h.audits("CHECK_OUT").length, 1);
+    assert.equal((await h.api("POST", `/api/admin/bookings/${today.bookingCode}/stay/undo-check-in`, { token: admin })).error?.code, "BOOKING_STATUS_INVALID", "not after check-out");
     assert.equal((await h.api("POST", `/api/admin/bookings/${today.bookingCode}/stay/teleport`, { token: admin })).status, 404);
 
     // DB-level guard (migration 0015): no way back from a final state, even with direct SQL.

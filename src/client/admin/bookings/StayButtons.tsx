@@ -38,6 +38,7 @@ export function StayButtons({ code, checkIn, actions, compact = false, only, bal
     { action: "check-in", gate: actions.checkIn, label: c.stay.checkIn, confirm: c.stay.confirmCheckIn, variant: "primary" },
     { action: "check-out", gate: actions.checkOut, label: c.stay.checkOut, confirm: c.stay.confirmCheckOut, variant: "primary" },
     { action: "no-show", gate: actions.noShow, label: c.stay.noShow, confirm: c.stay.confirmNoShow, variant: "secondary" },
+    { action: "undo-check-in", gate: actions.undoCheckIn, label: c.stay.undoCheckIn, confirm: c.stay.confirmUndoCheckIn, variant: "secondary" },
   ];
   const shown = all.filter((b) => (b.gate === "OK" || (!compact && b.gate === "NOT_YET")) && (!only || only.includes(b.action)));
   if (!can("bookings.edit") || shown.length === 0) return null;
