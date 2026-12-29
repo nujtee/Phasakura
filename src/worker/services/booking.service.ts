@@ -763,6 +763,8 @@ export class BookingService {
       "check-in": { from: "CONFIRMED", to: "CHECKED_IN", audit: "CHECK_IN", gate: "checkIn" },
       "check-out": { from: "CHECKED_IN", to: "CHECKED_OUT", audit: "CHECK_OUT", gate: "checkOut" },
       "no-show": { from: "CONFIRMED", to: "NO_SHOW", audit: "NO_SHOW", gate: "noShow" },
+      // Pressed by mistake: check-in moved nothing else, so only the status goes back.
+      "undo-check-in": { from: "CHECKED_IN", to: "CONFIRMED", audit: "UNDO_CHECK_IN", gate: "undoCheckIn" },
     } as const;
     const step = plan[action];
     // The same rules the admin shows its buttons by (shared/stay.ts).

@@ -315,6 +315,8 @@ const th = {
     methodOTHER: "อื่น ๆ",
   },
   stay: {
+    undoCheckIn: "ยกเลิกเช็กอิน",
+    confirmUndoCheckIn: "ยกเลิกการเช็กอิน และกลับเป็นสถานะ “รอเช็กอิน” (ยืนยันแล้ว) ใช่ไหม? ใช้กรณีกดเช็กอินผิด",
     releaseTitle: "ลูกค้าออกก่อนกำหนด",
     releaseIntro: "การจองนี้เช็กเอาต์แล้ว แต่ยังกันที่พักไว้ {n} คืน ตั้งแต่ {date} กดปุ่มด้านล่างเพื่อให้ที่พักว่างและเปิดให้จองได้อีกครั้ง คืนก่อนหน้านี้ยังนับเป็นคืนที่ขายแล้ว และยอดเงินไม่เปลี่ยน",
     releaseButton: "ปลดล็อกให้ที่พักว่าง",
@@ -839,6 +841,8 @@ const en: AdminCmsMessages = {
     empty: "No payments", methodBANK_TRANSFER: "Bank transfer", methodPROMPTPAY: "PromptPay", methodCASH: "Cash", methodOTHER: "Other",
   },
   stay: {
+    undoCheckIn: "Undo check-in",
+    confirmUndoCheckIn: "Undo the check-in and go back to “awaiting check-in” (confirmed)? For a check-in pressed by mistake.",
     releaseTitle: "Guests left early",
     releaseIntro: "This booking is checked out but still holds {n} night(s) from {date}. Give them back so the room / tent shows free and can be booked again. Earlier nights stay sold; the amounts do not change.",
     releaseButton: "Make it free again",
@@ -1140,6 +1144,8 @@ const zhCN: AdminCmsMessages = {
     methodBANK_TRANSFER: "银行转账", methodPROMPTPAY: "PromptPay", methodCASH: "现金", methodOTHER: "其他",
   },
   stay: {
+    undoCheckIn: "撤销入住",
+    confirmUndoCheckIn: "撤销入住并恢复为“待入住”（已确认）？用于误按入住的情况。",
     releaseTitle: "客人提前离开",
     releaseIntro: "该预订已退房，但仍占用自 {date} 起的 {n} 晚。释放后房间 / 帐篷显示为空闲并可再次预订。之前的房晚仍算已售，金额不变。",
     releaseButton: "释放为空闲",

@@ -246,5 +246,5 @@ export interface BookingSettingsDto {
   updatedAt: string | null;
 }
 
-export const STAY_ACTIONS = ["check-in", "check-out", "no-show"] as const;
+export const STAY_ACTIONS = ["check-in", "check-out", "no-show", "undo-check-in"] as const;
 export type StayAction = (typeof STAY_ACTIONS)[number];
