@@ -203,8 +203,10 @@ export class BookingMoveRepository {
     const statements: D1PreparedStatementLike[] = [
       db
         .prepare(
-          `UPDATE bookings SET check_in = ?2, check_out = ?4, updated_at = ?3
-            WHERE id = ?1 AND check_in = ?5 AND check_out = ?6 AND booking_status IN ('PENDING', 'CONFIRMED')
+          // A stay already checked in that staff move goes back to "awaiting check-in" on its new day (migration 0070).
+          `UPDATE bookings SET check_in = ?2, check_out = ?4, updated_at = ?3,
+                  booking_status = CASE booking_status WHEN 'CHECKED_IN' THEN 'CONFIRMED' ELSE booking_status END
+            WHERE id = ?1 AND check_in = ?5 AND check_out = ?6 AND booking_status IN ('PENDING', 'CONFIRMED', 'CHECKED_IN')
               AND NOT EXISTS (SELECT 1 FROM food_orders WHERE booking_id = ?1 AND status IN ('PREPARING', 'READY', 'SERVED'))
             RETURNING id`,
         )

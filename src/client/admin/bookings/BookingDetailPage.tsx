@@ -69,6 +69,8 @@ export function BookingDetailPage({ code }: { code: string }) {
 
   const cancellable = (b.status === "PENDING" || b.status === "CONFIRMED") && can("bookings.cancel");
   const movable = (b.status === "PENDING" || b.status === "CONFIRMED") && can("bookings.edit");
+  // A stay already checked in can still move to other dates (it then waits for check-in on the new day).
+  const datesMovable = movable || (b.status === "CHECKED_IN" && can("bookings.edit"));
   const extraFood = b.food.filter((f) => f.includedQuantity === 0);
   const includedFood = b.food.filter((f) => f.includedQuantity > 0);
 
@@ -106,10 +108,10 @@ export function BookingDetailPage({ code }: { code: string }) {
             <dt>{t.bk.created}</dt><dd>{dateTime(b.createdAt)} · {b.source} · {b.languageCode}</dd>
             {b.cancelledAt && <><dt>{t.bk.cancelledAt}</dt><dd>{dateTime(b.cancelledAt)}</dd><dt>{t.bk.cancelReason}</dt><dd>{b.cancelReason}</dd></>}
           </dl>
-          {movable && (
+          {datesMovable && (
             <div className="adm-stay-tools">
               <MoveDates key={`${b.checkIn}|${b.status}`} booking={b} onMoved={stayChanged} />
-              <ChangeRoom key={`room|${b.checkIn}|${b.status}|${b.items.map((i) => i.unitId).join()}`} booking={b} onChanged={stayChanged} />
+              {movable && <ChangeRoom key={`room|${b.checkIn}|${b.status}|${b.items.map((i) => i.unitId).join()}`} booking={b} onChanged={stayChanged} />}
             </div>
           )}
         </div>

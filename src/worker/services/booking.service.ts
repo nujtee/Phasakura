@@ -927,8 +927,10 @@ export class BookingService {
 
   /** A stay that may move: still to come or waiting for payment, nothing cooked yet. */
   private async movable(row: BookingRow) {
-    if (row.booking_status !== "PENDING" && row.booking_status !== "CONFIRMED") {
-      throw new ConflictError("Only bookings waiting for payment or confirmed can change dates", "BOOKING_STATUS_INVALID");
+    // Staff may also move a stay already checked in (it then waits for check-in on the new day); guests move
+    // only confirmed stays (guestMoveInfo blocks the rest before getting here).
+    if (row.booking_status !== "PENDING" && row.booking_status !== "CONFIRMED" && row.booking_status !== "CHECKED_IN") {
+      throw new ConflictError("Only bookings waiting for payment, confirmed or checked in can change dates", "BOOKING_STATUS_INVALID");
     }
     const [items, orders, tarp] = await Promise.all([this.repo.items(row.id), this.moves.foodOrders(row.id), this.repo.tarp(row.id)]);
     if (orders.some((o) => (KITCHEN_STARTED as readonly string[]).includes(o.status))) {
@@ -1179,9 +1181,10 @@ export class BookingService {
       throw error;
     }
     if (!results[0]?.results.length) throw new ConflictError("The booking changed meanwhile, please reload", "BOOKING_CHANGED");
+    const wasIn = row.booking_status === "CHECKED_IN";
     await this.log.auditStatement(actor.userId, "MOVE_BOOKING", "bookings", row.id,
-      { checkIn: row.check_in, checkOut: row.check_out, rooms: changes.map((u) => ({ itemId: u.itemId, unitId: u.unitId, name: u.name })) },
-      { checkIn, checkOut, rooms: changes.map((u) => ({ itemId: u.itemId, unitId: rooms!.get(u.itemId), name: newNames.get(u.itemId) })) }, meta).run();
+      { checkIn: row.check_in, checkOut: row.check_out, rooms: changes.map((u) => ({ itemId: u.itemId, unitId: u.unitId, name: u.name })), ...(wasIn ? { status: "CHECKED_IN" } : {}) },
+      { checkIn, checkOut, rooms: changes.map((u) => ({ itemId: u.itemId, unitId: rooms!.get(u.itemId), name: newNames.get(u.itemId) })), ...(wasIn ? { status: "CONFIRMED" } : {}) }, meta).run();
     return this.toAdmin((await this.repo.findByCode(row.booking_code))!);
   }
 

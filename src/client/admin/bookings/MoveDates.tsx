@@ -179,6 +179,7 @@ export function MoveDates({ booking, onMoved }: { booking: AdminBookingDto; onMo
         <Button variant="ghost" onClick={() => setOpen(false)}>{t.bk.moveClose}</Button>
       </div>
       <p className="adm-field__hint">{format(t.bk.moveHint, { nights })}</p>
+      {booking.status === "CHECKED_IN" && <Alert kind="info">{t.bk.moveCheckedIn}</Alert>}
 
       <div className="adm-move__nav">
         <Button variant="secondary" disabled={!canPrev} aria-label={`${c.ui.previous}: ${monthName(prevMonth)}`} onClick={() => go(prevMonth)}>←</Button>
