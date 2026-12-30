@@ -9,6 +9,7 @@ import { useAdmin } from "../AdminContext.tsx";
 import { PageTabs } from "../cms/CmsKit.tsx";
 import { Alert, Button, errorMessage } from "../ui.tsx";
 import { BookingStatusBadge, PaymentBadge, staysText, useStayDate, useStayRange } from "./shared.tsx";
+import { StayButtons } from "./StayButtons.tsx";
 
 type View = "day" | "week" | "month" | "custom";
 
@@ -442,7 +443,13 @@ export function CalendarPage() {
                         <td><strong className="calp-name">{b.customerName ?? "—"}</strong><div className="adm-small adm-muted">{format(c.cal.guests, { adults: b.adults, children: b.children })}</div></td>
                         <td>{(b.stays?.length ?? 0) > 1 ? staysText(b.stays, (n) => `× ${n}`).replace(/ · ×/g, " ×") : <>{b.itemName}{b.itemType === "OWN_TENT" && ` × ${b.quantity}`}</>}{b.tarps > 0 && ` + ${t.bk.tarp}`}</td>
                         <td className="adm-nowrap"><strong>{stayRange(b.checkIn, b.checkOut)}</strong><div className="adm-small adm-muted">{format(c.cal.nights, { n: b.nights })}</div></td>
-                        <td><div className="calp-badges"><BookingStatusBadge status={b.status} /> <PaymentBadge status={b.paymentStatus} /></div></td>
+                        <td>
+                          <div className="calp-badges"><BookingStatusBadge status={b.status} /> <PaymentBadge status={b.paymentStatus} /></div>
+                          {/* Check in / out right here, like the bookings list (shown to staff who edit bookings). */}
+                          <StayButtons compact code={b.bookingCode} checkIn={b.checkIn} actions={b.stayActions}
+                            balanceSatang={b.status === "CONFIRMED" ? b.balanceSatang ?? 0 : 0}
+                            onDone={(_next, message) => { void load(data.from, data.to).then(() => setNotice(message)); }} />
+                        </td>
                         <td className="adm-num calp-amount">{b.totalSatang === null ? "—" : formatBaht(b.totalSatang, locale.code)}</td>
                       </tr>
                     ))}

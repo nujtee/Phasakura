@@ -112,6 +112,9 @@ describe("booking calendar (spec §49)", () => {
     const cal = c.bookings.find((x) => x.bookingCode === b.bookingCode)!;
     assert.equal(cal.customerName, "Guest Name");
     assert.equal(cal.nights, 3);
+    // Not yet paid, check-in tomorrow: the list's buttons get the same gates as the bookings list.
+    assert.deepEqual(cal.stayActions, { checkIn: null, noShow: null, checkOut: null, undoCheckIn: null });
+    assert.equal(cal.balanceSatang, cal.totalSatang);
     assert.equal(c.camping.nights.find((n) => n.date === "2027-01-12")?.used, 2);
     assert.equal(c.camping.nights.find((n) => n.date === "2027-01-13")?.used, 0);
     assert.ok(c.units.some((u) => u.id === "dev_house_01" && u.names.th));
@@ -120,6 +123,7 @@ describe("booking calendar (spec §49)", () => {
     const limited = (await h.api<CalendarDto>("GET", "/api/admin/calendar?from=2027-01-10&to=2027-01-17", { token: calOnly })).data;
     assert.equal(limited.bookings[0]?.customerName, null);
     assert.equal(limited.bookings[0]?.totalSatang, null);
+    assert.equal(limited.bookings[0]?.balanceSatang, null);
 
     const tooLong = await h.api("GET", "/api/admin/calendar?from=2027-01-01&to=2027-06-01", { token: viewer });
     assert.equal(tooLong.error?.details?.to, "RANGE_TOO_LONG");
