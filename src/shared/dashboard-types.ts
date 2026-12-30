@@ -168,6 +168,10 @@ export interface CalendarBookingDto {
   paymentStatus: PaymentStatus;
   /** null without `bookings.view`. */
   totalSatang: number | null;
+  /** Still to pay (deposit plan: taken at check-in); null without `bookings.view`. */
+  balanceSatang: number | null;
+  /** Check-in / check-out / no-show / undo check-in today (see shared/stay.ts). */
+  stayActions: StayActionsDto;
 }
 
 export interface CalendarDto {

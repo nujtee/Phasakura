@@ -425,6 +425,8 @@ await check("dashboard arrivals: check in straight from the list; bookings list:
   await tonight.getByText(/checked in/).first().waitFor();
   if (!/\d+ of \d+/.test(await tonight.innerText())) throw new Error("no 'n of total' in tonight's summary");
   await tonight.screenshot({ path: `${SHOTS}/g-admin-calendar-tonight.png` });
+  // The calendar's bookings list has the same stay buttons as the bookings list.
+  await pa.locator(".calp-list tr", { hasText: C.bookingCode }).getByRole("button", { name: `Check out ${C.bookingCode}` }).waitFor();
 
   await pa.goto(`${BASE}/en/admin/bookings`);
   const row = pa.locator("tbody tr", { hasText: C.bookingCode });

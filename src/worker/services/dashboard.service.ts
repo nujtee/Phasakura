@@ -222,6 +222,8 @@ export class DashboardService {
         status: b.booking_status as BookingStatus,
         paymentStatus: b.payment_status as PaymentStatus,
         totalSatang: details ? b.total_satang : null,
+        balanceSatang: details ? balanceDue(b.total_satang, b.paid_satang) : null,
+        stayActions: stayActions(b.booking_status, b.check_in, b.check_out, today),
       })),
       camping: {
         enabled: campingEnabled,
