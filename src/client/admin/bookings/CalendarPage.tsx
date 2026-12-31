@@ -35,6 +35,14 @@ export function CalendarPage() {
   const { t, c, locale, href, can } = useAdmin();
   const stayDate = useStayDate();
   const stayRange = useStayRange();
+  const [campNight, setCampNight] = useState<string | null>(null);
+  const campRef = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    const d = campRef.current;
+    if (!d) return;
+    if (campNight && !d.open) d.showModal?.();
+    if (!campNight && d.open) d.close?.();
+  }, [campNight]);
   const [view, setView] = useState<View>("week");
   const [anchor, setAnchor] = useState<string | null>(null);
   const [custom, setCustom] = useState<{ from: string; to: string }>({ from: "", to: "" });
@@ -417,6 +425,15 @@ export function CalendarPage() {
                           </td>
                         );
                       }
+                      // Tap a night with tents booked: who is camping, their state and the check-in / out buttons.
+                      if (n.used > 0) {
+                        return (
+                          <td key={n.date} className={`${cls} adm-cal__camp--open`} title={tip}>
+                            <button type="button" className="adm-cal__campbtn" aria-haspopup="dialog"
+                              aria-label={format(c.cal.campListOpen, { date: stayDate(n.date) })} onClick={() => setCampNight(n.date)}>{label}</button>
+                          </td>
+                        );
+                      }
                       return <td key={n.date} className={cls} title={tip}>{label}</td>;
                     })}
                   </tr>
@@ -424,6 +441,45 @@ export function CalendarPage() {
               </tbody>
             </table>
           </div>
+
+          <dialog ref={campRef} className="adm-dialog calp-campdlg" aria-labelledby="campdlg-h"
+            onClose={() => setCampNight(null)} onCancel={() => setCampNight(null)}>
+            {campNight && (() => {
+              const list = data.bookings.filter((b) => b.checkIn <= campNight && campNight < b.checkOut
+                && (b.stays.length ? b.stays.some((x) => x.type === "OWN_TENT") : b.itemType === "OWN_TENT"));
+              const tents = (b: (typeof list)[number]) => (b.stays.length ? b.stays.filter((x) => x.type === "OWN_TENT").reduce((n, x) => n + x.quantity, 0) : b.quantity);
+              const order = { CONFIRMED: 0, PENDING: 1, CHECKED_IN: 2, CHECKED_OUT: 3 } as Record<string, number>;
+              list.sort((a, b) => (order[a.status] ?? 9) - (order[b.status] ?? 9) || (a.customerName ?? "").localeCompare(b.customerName ?? ""));
+              return (
+                <>
+                  <div className="calp-campdlg__head">
+                    <h2 id="campdlg-h" className="adm-h2">{format(c.cal.campListTitle, { date: stayDate(campNight) })}</h2>
+                    <Button variant="ghost" onClick={() => setCampNight(null)}>{t.common.close}</Button>
+                  </div>
+                  <ul className="calp-campdlg__list">
+                    {list.map((b) => (
+                      <li key={b.bookingCode} className={`calp-campdlg__item calp-campdlg__item--${b.status.toLowerCase()}`}>
+                        <div className="calp-campdlg__who">
+                          <strong>{b.customerName ?? "—"}</strong>
+                          <span className="adm-small adm-muted">
+                            <Link to={href("bookings", b.bookingCode)} className="adm-mono">{b.bookingCode}</Link>
+                            {" · "}{format(c.cal.tentsN, { n: tents(b) })}
+                            {b.tarps > 0 && ` + ${t.bk.tarp}`}{" · "}{stayRange(b.checkIn, b.checkOut)}
+                          </span>
+                        </div>
+                        <div className="calp-campdlg__state">
+                          <div className="calp-badges"><BookingStatusBadge status={b.status} /> <PaymentBadge status={b.paymentStatus} /></div>
+                          <StayButtons compact code={b.bookingCode} checkIn={b.checkIn} actions={b.stayActions}
+                            balanceSatang={b.status === "CONFIRMED" ? b.balanceSatang ?? 0 : 0}
+                            onDone={(_next, message) => { void load(data.from, data.to).then(() => setNotice(message)); }} />
+                        </div>
+                      </li>
+                    ))}
+                  </ul>
+                </>
+              );
+            })()}
+          </dialog>
 
           <div className="adm-card calp-list">
             <h2 className="adm-h2">{c.cal.bookingsInRange} ({data.bookings.length})</h2>

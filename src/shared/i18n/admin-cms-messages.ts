@@ -259,6 +259,7 @@ const th = {
   bkSlip: { check: "ตรวจสลิป", waiting: "มีสลิปรอตรวจ {n} รายการ", waitingHint: "กด “ตรวจสลิป” ที่แถวการจองเพื่อดูสลิปและอนุมัติได้ที่นี่", openQueue: "ดูทั้งหมดในหน้าตรวจสลิป" },
   cal: {
     tonightTitle: "เข้าพักคืนวันที่ {date}",
+    campListOpen: "ดูรายชื่อลานกางเต็นท์ คืนวันที่ {date}", campListTitle: "ลานกางเต็นท์ · คืนวันที่ {date}", tentsN: "{n} เต็นท์",
     arrivedRooms: "บ้าน / เต็นท์ VIP เช็กอินแล้ว", arrivedTents: "ลานกางเต็นท์ เช็กอินแล้ว",
     ofTotal: "{n} จาก {total}", waitingN: "รอเช็กอิน {n}", leftN: "เช็กเอาต์แล้ว {n}",
     campArrived: "✓ {n}", campWaiting: "รอ {n}", tentsUnit: "เต็นท์", bookingsUnit: "การจอง",
@@ -826,6 +827,7 @@ const en: AdminCmsMessages = {
   bkSlip: { check: "Check slip", waiting: "{n} slip(s) waiting for a check", waitingHint: "Tap “Check slip” on a booking to see the slip and approve it here.", openQueue: "All in Slips" },
   cal: {
     tonightTitle: "Staying the night of {date}",
+    campListOpen: "Who is camping the night of {date}", campListTitle: "Camping · night of {date}", tentsN: "{n} tent(s)",
     arrivedRooms: "Houses / VIP tents checked in", arrivedTents: "Camping checked in",
     ofTotal: "{n} of {total}", waitingN: "{n} awaiting check-in", leftN: "{n} checked out",
     campArrived: "✓ {n}", campWaiting: "{n} to come", tentsUnit: "tents", bookingsUnit: "bookings",
@@ -1135,6 +1137,7 @@ const zhCN: AdminCmsMessages = {
   bkSlip: { check: "核对凭证", waiting: "有 {n} 张凭证待核对", waitingHint: "点击预订行上的“核对凭证”即可在此查看并批准。", openQueue: "在凭证核对页查看全部" },
   cal: {
     tonightTitle: "{date} 当晚入住",
+    campListOpen: "查看 {date} 晚露营名单", campListTitle: "露营区 · {date} 晚", tentsN: "{n} 顶帐篷",
     arrivedRooms: "房屋 / VIP 帐篷已入住", arrivedTents: "露营区已入住",
     ofTotal: "{n} / {total}", waitingN: "待入住 {n}", leftN: "已退房 {n}",
     campArrived: "✓ {n}", campWaiting: "待 {n}", tentsUnit: "顶帐篷", bookingsUnit: "个预订",

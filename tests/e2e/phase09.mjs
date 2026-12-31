@@ -911,6 +911,20 @@ await check("camping: owner offers a tarp area; a guest books dates, 2 adults + 
   await pa.getByText("Tarp area × 2 nights").waitFor();
   await pa.getByRole("definition").filter({ hasText: /1 tents \+ tarp area/ }).waitFor();
   await pa.getByRole("heading", { name: /1 tents \+ tarp area/ }).waitFor();
+
+  // Calendar: tap the camping night → who is camping that night, their state and stay buttons.
+  await pa.goto(`${BASE}/en/admin/calendar`);
+  await pa.getByRole("tab", { name: "Custom" }).click();
+  await pa.getByLabel("From").fill(day(20));
+  await pa.getByLabel("To").fill(day(23));
+  await pa.getByRole("button", { name: "Show" }).click();
+  await pa.getByRole("button", { name: /Who is camping the night of/ }).nth(1).click();
+  const dlg = pa.locator("dialog.calp-campdlg[open]");
+  await dlg.getByRole("heading", { name: /Camping · night of/ }).waitFor();
+  if ((await dlg.locator(".calp-campdlg__item").count()) < 2) throw new Error("both camping bookings of the second night");
+  await dlg.getByText("3 tent(s)").waitFor();
+  await dlg.screenshot({ path: `${SHOTS}/g-admin-calendar-camping-night.png` });
+  await dlg.getByRole("button", { name: "Close" }).click();
 });
 
 // ---------------------------------------------------------------- permissions
