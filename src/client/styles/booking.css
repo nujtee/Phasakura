@@ -2040,3 +2040,18 @@ button.button--secondary {
   color: color-mix(in srgb, var(--color-warning) 70%, #000);
   background: color-mix(in srgb, var(--color-warning) 12%, var(--color-surface));
 }
+
+/* Review step: the site's rules / policy in full, above "I accept…". */
+.review-policy {
+  margin: 0 0 14px;
+  padding: 14px 16px;
+  border: 1px solid color-mix(in srgb, var(--color-warning) 35%, var(--color-border));
+  border-left: 4px solid var(--color-warning);
+  border-radius: var(--radius-md, 12px);
+  background: color-mix(in srgb, var(--color-warning) 7%, var(--color-surface));
+}
+.review-policy__title { margin: 0 0 8px; font-size: 1.05rem; }
+.review-policy__body { font-size: 0.95rem; line-height: 1.6; }
+.review-policy__body h4 { margin: 12px 0 4px; font-size: 1rem; }
+.review-policy__body p, .review-policy__body ul { margin: 0 0 8px; }
+.review-policy__body > :last-child { margin-bottom: 0; }

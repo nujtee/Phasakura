@@ -37,6 +37,9 @@ import { guestsForNewUnit, pickKey, pickProblem, PicksBar, StayPicks, withAutoBe
 import { useBookingT } from "../booking/useBookingT.ts";
 import { IMAGE_SIZES } from "../../shared/media-types.ts";
 import { ResponsiveImage } from "../content/ResponsiveImage.tsx";
+import { usePublicData } from "../content/usePublicData.ts";
+import type { PublicPrivacyDto } from "../../shared/settings-types.ts";
+import { PolicyBody } from "./PrivacyPage.tsx";
 
 type Step = "choose" | "food" | "details" | "review" | "done";
 const WIZARD: Step[] = ["food", "details", "review"];
@@ -116,6 +119,8 @@ export function BookingPage() {
   const [details, setDetails] = useState<Details>({ name: "", phone: "", email: "", lineId: "", note: "" });
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [privacy, setPrivacy] = useState(false);
+  // The site's rules / policy, read when the guest reaches the review step (shown above the consent box).
+  const { data: policy } = usePublicData<PublicPrivacyDto>(step === "review" ? `/api/public/privacy?lang=${locale.path}` : null);
   const [idemKey, setIdemKey] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [booking, setBooking] = useState<PublicBookingDto | null>(null);
@@ -594,6 +599,13 @@ export function BookingPage() {
                   {details.lineId && <div><dt>{bt.lineId}</dt><dd>{details.lineId}</dd></div>}
                   {details.note && <div><dt>{bt.note}</dt><dd className="prose">{details.note}</dd></div>}
                 </dl>
+                {/* The site's rules / policy (Settings → Privacy) shown in full right here, before the guest agrees. */}
+                {policy?.body?.trim() && (
+                  <section className="review-policy" aria-labelledby="review-policy-h">
+                    <h3 id="review-policy-h" className="review-policy__title">{policy.title ?? t.footer.privacy}</h3>
+                    <PolicyBody body={policy.body} className="review-policy__body" heading="h4" />
+                  </section>
+                )}
                 <label className="check">
                   <input type="checkbox" checked={privacy} aria-invalid={fieldErrors.privacyAccepted ? true : undefined}
                     aria-describedby={fieldErrors.privacyAccepted ? "privacy-err" : undefined}
