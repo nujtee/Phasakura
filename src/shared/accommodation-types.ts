@@ -131,7 +131,8 @@ export interface PublicCampingDto {
   maxTentsPerNight: number;
   cover: PublicImageDto | null;
   /** Tarp area add-on (per area per night, one per booking); null when not offered. */
-  tarp: { pricePerNightSatang: number } | null;
+  /** note: shown under the option, e.g. "Tents larger than 3×3 m: add a tarp area" (Admin → Camping). */
+  tarp: { pricePerNightSatang: number; note?: string | null } | null;
 }
 
 export interface PublicAccommodationsDto {
@@ -231,7 +232,7 @@ export interface CampingSettingsDto {
   paymentMode: PaymentMode;
   /** Open deposit bookings of the camping ground (admin reads). */
   depositBookings?: DepositBookingsDto;
-  translations: Partial<Record<LocaleCode, { name: string; description: string | null; seoTitle: string | null; seoDescription: string | null }>>;
+  translations: Partial<Record<LocaleCode, { name: string; description: string | null; seoTitle: string | null; seoDescription: string | null; tarpNote?: string | null }>>;
 }
 
 export type NightState = "FREE" | "BOOKED" | "BLOCKED";

@@ -200,7 +200,25 @@ describe("camping tarp area — admin settings and public data", () => {
     const withPrice = await h.api<CampingSettingsDto>("PUT", "/api/admin/camping", { token: pricing, body: { ...base, tarpEnabled: true, maxTarpsPerNight: 3, tarpPricePerNightSatang: 12000 } });
     assert.equal(withPrice.data.tarpPricePerNightSatang, 12000);
     const pub = (await h.api<PublicAccommodationsDto>("GET", "/api/public/accommodations?lang=th")).data;
-    assert.deepEqual(pub.camping.tarp, { pricePerNightSatang: 12000 });
+    assert.deepEqual(pub.camping.tarp, { pricePerNightSatang: 12000, note: null });
+
+    // A note under the option (migration 0071), per language; a language left empty uses the Thai one.
+    const th = current.translations.th!;
+    const noted = await h.api<CampingSettingsDto>("PUT", "/api/admin/camping", { token: pricing, body: {
+      ...base, tarpEnabled: true, maxTarpsPerNight: 3, tarpPricePerNightSatang: 12000,
+      translations: { th: { name: th.name, description: th.description, tarpNote: "  เต็นท์ใหญ่เกิน 3×3 เมตร เลือกพื้นที่ทาร์ป  " } },
+    } });
+    assert.equal(noted.status, 200, JSON.stringify(noted.body));
+    assert.equal(noted.data.translations.th?.tarpNote, "เต็นท์ใหญ่เกิน 3×3 เมตร เลือกพื้นที่ทาร์ป");
+    const note = async (lang: string) => (await h.api<PublicAccommodationsDto>("GET", `/api/public/accommodations?lang=${lang}`)).data.camping.tarp?.note;
+    assert.equal(await note("th"), "เต็นท์ใหญ่เกิน 3×3 เมตร เลือกพื้นที่ทาร์ป");
+    assert.equal(await note("en"), "เต็นท์ใหญ่เกิน 3×3 เมตร เลือกพื้นที่ทาร์ป", "no English note: the Thai one");
+    // An older admin page that sends no note keeps it.
+    assert.equal((await h.api("PUT", "/api/admin/camping", { token: pricing, body: { ...base, tarpEnabled: true, maxTarpsPerNight: 3, tarpPricePerNightSatang: 12000,
+      translations: { th: { name: th.name, description: th.description } } } })).status, 200);
+    assert.equal(await note("th"), "เต็นท์ใหญ่เกิน 3×3 เมตร เลือกพื้นที่ทาร์ป");
+    assert.equal((await h.api("PUT", "/api/admin/camping", { token: pricing, body: { ...base, tarpEnabled: true, maxTarpsPerNight: 3, tarpPricePerNightSatang: 12000,
+      translations: { th: { name: th.name, tarpNote: "x".repeat(201) } } } })).status, 422, "200 characters at most");
 
     // Areas sold on a night → the per-night number cannot go below them (whole change refused).
     base.tarpPricePerNightSatang = 12000;
@@ -231,7 +249,7 @@ describe("camping tarp area — admin settings and public data", () => {
     offer(h, 0);
     assert.equal((await h.api<PublicAccommodationsDto>("GET", "/api/public/accommodations?lang=en")).data.camping.tarp, null);
     offer(h, 2, 5000);
-    assert.deepEqual((await h.api<PublicAccommodationsDto>("GET", "/api/public/accommodations?lang=en")).data.camping.tarp, { pricePerNightSatang: 5000 });
+    assert.deepEqual((await h.api<PublicAccommodationsDto>("GET", "/api/public/accommodations?lang=en")).data.camping.tarp, { pricePerNightSatang: 5000, note: null });
   });
 });
 

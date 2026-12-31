@@ -67,7 +67,8 @@
   ],
   "src/worker/repositories/inventory.repository.ts": [
     "closed",
-    "feed"
+    "feed",
+    "note"
   ],
   "src/worker/repositories/line.repository.ts": [
     "deposit",

@@ -25,6 +25,8 @@ export interface CampingTranslationRow {
   description: string | null;
   seo_title: string | null;
   seo_description: string | null;
+  /** Note under the tarp option (migration 0071); null before it. */
+  tarp_note: string | null;
 }
 
 export interface NightLockRow {
@@ -145,9 +147,10 @@ export class InventoryRepository {
   }
 
   async campingTranslations(): Promise<CampingTranslationRow[]> {
-    const { results } = await this.db
-      .prepare("SELECT language_code, name, description, seo_title, seo_description FROM camping_setting_translations")
+    const read = (note: string) => this.db
+      .prepare(`SELECT language_code, name, description, seo_title, seo_description, ${note} AS tarp_note FROM camping_setting_translations`)
       .all<CampingTranslationRow>();
+    const { results } = await withFallback(() => read("tarp_note"), () => read("NULL"));
     return results;
   }
 
@@ -265,6 +268,11 @@ export class InventoryRepository {
            seo_title = excluded.seo_title, seo_description = excluded.seo_description`,
       )
       .bind(lang, t.name, t.description, t.seoTitle, t.seoDescription);
+  }
+
+  /** The tarp option's note in one language (migration 0071); run after that language's row exists. */
+  campingTarpNoteStatement(lang: string, note: string | null) {
+    return this.db.prepare("UPDATE camping_setting_translations SET tarp_note = ?2 WHERE language_code = ?1").bind(lang, note);
   }
 
   /** New default capacity flows to non-overridden future nights; CHECK aborts if below tents sold. */

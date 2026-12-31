@@ -850,6 +850,8 @@ await check("camping: owner offers a tarp area; a guest books dates, 2 adults + 
   await box.getByLabel("Offer a tarp area").check();
   await box.getByLabel("Price / area / night (THB)").fill("150");
   await box.getByLabel("Tarp areas per night").fill("2");
+  // A note under the option for guests (Thai only: other languages fall back to it).
+  await box.getByLabel("Note under the tarp option (ไทย)").fill("เต็นท์ขนาดใหญ่เกิน 3×3 เมตร กรุณาเลือกเพิ่มพื้นที่กางทาร์ป");
   // The camping ground photo (shown on the home page and the booking page).
   const settingsForm = p.locator("form.adm-card").first();
   await settingsForm.locator("input[type=file]").first().setInputFiles(`${DIR}/hero-a.png`);
@@ -876,6 +878,8 @@ await check("camping: owner offers a tarp area; a guest books dates, 2 adults + 
   await form.getByText("เหลือพื้นที่กางเต็นท์อีก 27 ที่ ในวันที่เลือก").waitFor();
   await form.getByText(/เหลือ 30 ที่ · .* เหลือ 27 ที่$/).waitFor();
   await form.getByText("เหลือ 2 พื้นที่ในวันที่เลือก").waitFor();
+  await form.getByText("เต็นท์ขนาดใหญ่เกิน 3×3 เมตร กรุณาเลือกเพิ่มพื้นที่กางทาร์ป").waitFor();
+  await form.locator(".camping-form__option").screenshot({ path: `${SHOTS}/camping-tarp-note.png` });
   await form.getByLabel("เช็คอิน").fill(day(21));
   await form.getByText("เหลือพื้นที่กางเต็นท์อีก 27 ที่ ในวันที่เลือก").waitFor();
   if (await form.getByText(/ เหลือ 30 ที่/).count()) throw new Error("one night: no per-night list");

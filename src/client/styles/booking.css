@@ -2029,3 +2029,14 @@ button.button--secondary {
 /* Food step: "เลือกที่พักเพิ่ม" back to the list, the stays chosen kept. */
 .flow-add-more { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin: -4px 0 20px; }
 .flow-add-more__hint { color: var(--color-muted); font-size: 0.875rem; }
+
+/* Note under the tarp option (Admin → Camping), e.g. who needs a tarp area. */
+.camping-form__option .camping-form__note {
+  display: block;
+  margin: 4px 0 2px;
+  padding: 6px 10px;
+  border-radius: 8px;
+  font-weight: 600;
+  color: color-mix(in srgb, var(--color-warning) 70%, #000);
+  background: color-mix(in srgb, var(--color-warning) 12%, var(--color-surface));
+}
