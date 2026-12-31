@@ -212,6 +212,11 @@ await check("accept all → GA4 + Pixel (no automatic events); booking funnel ev
   await p.locator("#bk-phone").fill("0891112222");
   await p.locator("#bk-email").fill("guest14@example.test");
   await p.getByRole("button", { name: "ถัดไป" }).click();
+  // The policy / house rules in full above the consent box (not only behind the link).
+  const rules = p.locator(".flow-review .review-policy");
+  await rules.getByRole("heading", { level: 4, name: "1. ข้อมูลที่เราเก็บ" }).waitFor();
+  assert((await rules.locator("li").count()) === 2, "policy list on the review step");
+  await rules.screenshot({ path: `${SHOTS}/booking-review-policy.png` });
   await p.getByLabel(/ข้าพเจ้ายอมรับนโยบายความเป็นส่วนตัว/).check();
   const policy = p.locator(".flow-review").getByRole("link", { name: "นโยบายความเป็นส่วนตัว" });
   assert((await policy.getAttribute("target")) === "_blank", "policy opens in a new tab (form kept)");
