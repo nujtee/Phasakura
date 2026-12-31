@@ -62,7 +62,8 @@ function SettingsForm({ settings, canEdit, onSaved, onError }: {
   });
   const [tr, setTr] = useState(() => Object.fromEntries(LOCALES.map((l) => [l.code, {
     name: settings.translations[l.code]?.name ?? "", description: settings.translations[l.code]?.description ?? "",
-  }])) as Record<LocaleCode, { name: string; description: string }>);
+    tarpNote: settings.translations[l.code]?.tarpNote ?? "",
+  }])) as Record<LocaleCode, { name: string; description: string; tarpNote: string }>);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
   // The photo on the camping card (home page, booking page).
@@ -78,7 +79,7 @@ function SettingsForm({ settings, canEdit, onSaved, onError }: {
     setErrors({});
     try {
       const translations = Object.fromEntries(LOCALES.flatMap((l) => tr[l.code].name.trim()
-        ? [[l.code, { name: tr[l.code].name.trim(), description: tr[l.code].description.trim() || null }]] : []));
+        ? [[l.code, { name: tr[l.code].name.trim(), description: tr[l.code].description.trim() || null, tarpNote: tr[l.code].tarpNote.trim() || null }]] : []));
       onSaved(await apiRequest<CampingSettingsDto>("PUT", "/api/admin/camping", {
         isEnabled: f.isEnabled,
         maxTentsPerNight: Number(f.maxTentsPerNight),
@@ -140,6 +141,12 @@ function SettingsForm({ settings, canEdit, onSaved, onError }: {
               onChange={(e) => setF({ ...f, maxTarpsPerNight: e.target.value })} error={errors.maxTarpsPerNight} />
           </div>
           <p className="adm-field__hint">{t.acc.tarpHint}</p>
+          {/* Shown to guests under the tarp option, e.g. who needs one. */}
+          {LOCALES.map((l) => (
+            <Field key={l.code} lang={l.code} label={`${t.acc.tarpNote} (${l.label})`} value={tr[l.code].tarpNote} maxLength={200}
+              placeholder={l.code === "th" ? t.acc.tarpNoteExample : undefined} hint={l.code === "th" ? t.acc.tarpNoteHint : undefined}
+              onChange={(e) => setTr({ ...tr, [l.code]: { ...tr[l.code], tarpNote: e.target.value } })} />
+          ))}
         </fieldset>
         {LOCALES.map((l) => (
           <div key={l.code} className="adm-grid2" lang={l.code}>

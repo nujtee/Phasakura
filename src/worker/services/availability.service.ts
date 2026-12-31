@@ -470,7 +470,7 @@ export class AvailabilityService {
       maxTarpsPerNight: s?.max_tarps_per_night ?? 0,
       paymentMode: s?.payment_mode ?? "FULL",
       translations: Object.fromEntries(translations.map((t) => [t.language_code, {
-        name: t.name, description: t.description, seoTitle: t.seo_title, seoDescription: t.seo_description,
+        name: t.name, description: t.description, seoTitle: t.seo_title, seoDescription: t.seo_description, tarpNote: t.tarp_note,
       }])),
     };
   }
@@ -514,7 +514,11 @@ export class AvailabilityService {
       // Deposit percentage (migration 0054): written only when a 60 / 70 % deposit is set or taken away.
       ...(storedDepositPercent(input.paymentMode) !== null || storedDepositPercent(current.paymentMode) !== null
         ? [this.inventory.campingDepositPercentStatement(input.paymentMode)] : []),
-      ...Object.entries(input.translations ?? {}).flatMap(([lang, t]) => (t ? [this.inventory.upsertCampingTranslationStatement(lang, t)] : [])),
+      ...Object.entries(input.translations ?? {}).flatMap(([lang, t]) => (t ? [
+        this.inventory.upsertCampingTranslationStatement(lang, t),
+        // Sent only by the newer admin page (migration 0071); older pages keep the note as it is.
+        ...(t.tarpNote !== undefined ? [this.inventory.campingTarpNoteStatement(lang, t.tarpNote)] : []),
+      ] : [])),
       this.inventory.applyDefaultCapacityStatement(input.maxTentsPerNight, await this.today()),
       this.inventory.applyDefaultTarpCapacityStatement(input.maxTarpsPerNight, await this.today(), now),
       this.log.auditStatement(actor.userId, "UPDATE_SETTINGS", "camping", "camping", omitTranslations(current), {

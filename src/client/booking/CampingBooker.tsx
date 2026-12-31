@@ -165,6 +165,7 @@ export function CampingBooker({ camping, initial, initialTarp = false, label, lo
           <input type="checkbox" checked={tarp} onChange={(e) => { setTarp(e.target.checked); setResult(null); }} />
           <span>
             <strong>{bt.tarpOption}</strong>
+            {camping.tarp.note && <small className="camping-form__note">{camping.tarp.note}</small>}
             <small>{fill(bt.tarpOptionPrice, { price: formatBaht(camping.tarp.pricePerNightSatang, locale.code) })}</small>
             {live?.tarp.offered && (
               <small className={live.tarp.remaining > 0 ? "is-ok" : "is-bad"}>

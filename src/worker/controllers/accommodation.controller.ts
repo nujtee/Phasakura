@@ -421,12 +421,13 @@ export function accommodationController(services: ServicesFor) {
       };
       v.assertValid();
       const t = body.translations === undefined ? undefined : translations(body.translations, (tv) => {
-        tv.allowOnly(["name", "description", "seoTitle", "seoDescription"]);
+        tv.allowOnly(["name", "description", "seoTitle", "seoDescription", "tarpNote"]);
         return {
           name: tv.string("name", { required: true, max: 120 }),
           description: tv.string("description", { max: 5000, raw: true })?.trim() || null,
           seoTitle: tv.string("seoTitle", { max: 120 }) ?? null,
           seoDescription: tv.string("seoDescription", { max: 320 }) ?? null,
+          ...(tv.has("tarpNote") ? { tarpNote: tv.string("tarpNote", { max: 200 })?.trim() || null } : {}),
         };
       });
       const cleaned = t ? Object.fromEntries(Object.entries(t).filter(([, x]) => x !== null)) : undefined;
