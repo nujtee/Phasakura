@@ -7,6 +7,8 @@ import { apiGet, apiUpload } from "../../api/client.ts";
 import { useAdmin } from "../AdminContext.tsx";
 import { Alert, Button, useDateFormatter } from "../ui.tsx";
 import { useSaveImage } from "../../media/SaveImage.tsx";
+import { Link } from "../../router/Router.tsx";
+import { useStayRange } from "../bookings/shared.tsx";
 import { creditError, creditFieldErrors, useCreditTexts, useNumber } from "./creditUi.tsx";
 
 /** Finance → Top up credits (credits.topup): balance, where to pay, the request form, history. */
@@ -236,24 +238,35 @@ export function StatusBadge({ status, label }: { status: "PENDING" | "APPROVED" 
 }
 
 export function LedgerTable({ items }: { items: CreditLedgerEntryDto[] }) {
+  const { href } = useAdmin();
   const m = useCreditTexts();
   const n = useNumber();
   const date = useDateFormatter();
+  const range = useStayRange();
   return (
     <div className="adm-tablewrap">
-      <table className="adm-table">
+      <table className="adm-table credit-ledger">
         <thead><tr><th scope="col">{m.ledger.date}</th><th scope="col">{m.ledger.type}</th><th scope="col" className="adm-num">{m.ledger.amount}</th>
-          <th scope="col" className="adm-num">{m.ledger.balance}</th><th scope="col">{m.ledger.detail}</th></tr></thead>
+          <th scope="col" className="adm-num">{m.ledger.balance}</th><th scope="col">{m.ledger.booking}</th><th scope="col">{m.ledger.detail}</th></tr></thead>
         <tbody>
-          {!items.length && <tr><td colSpan={5} className="adm-table__empty">{m.topup.noHistory}</td></tr>}
+          {!items.length && <tr><td colSpan={6} className="adm-table__empty">{m.topup.noHistory}</td></tr>}
           {items.map((l) => (
             <tr key={l.id}>
               <td className="adm-nowrap">{date(l.createdAt)}</td>
               <td>{m.ledger[l.type]}{l.plan && (l.type === "TOPUP" || l.type === "PLAN_CHANGE") ? ` · ${m.plans[l.plan]}` : ""}</td>
               <td className={`adm-num ${l.amount < 0 ? "adm-text-error" : ""}`}>{l.amount > 0 ? `+${n(l.amount)}` : l.amount === 0 ? "—" : `−${n(-l.amount)}`}</td>
               <td className="adm-num">{n(l.balanceAfter)}</td>
+              <td className="credit-ledger__stay">
+                {l.bookingCode ? (
+                  <>
+                    <Link to={href("bookings", l.bookingCode)} className="adm-mono">{l.bookingCode}</Link>
+                    {l.stayNames && <div>{l.stayNames}</div>}
+                    {l.checkIn && l.checkOut && <div className="adm-small adm-muted">{fill(m.ledger.stay, { range: range(l.checkIn, l.checkOut) })}</div>}
+                  </>
+                ) : "—"}
+              </td>
               <td className="adm-small">
-                {[l.bookingCode, l.units ? fill(m.ledger.units, { n: l.units }) : null, l.note, l.actorName].filter(Boolean).join(" · ")}
+                {[l.units ? fill(m.ledger.units, { n: l.units }) : null, l.note, l.actorName].filter(Boolean).join(" · ")}
               </td>
             </tr>
           ))}

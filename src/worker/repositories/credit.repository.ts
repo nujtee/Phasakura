@@ -2,6 +2,7 @@ import { siteUser } from "./center.repository.ts";
 import type { CenterCreditSettings } from "../../shared/credit-types.ts";
 import type { CreditPlan, CreditSettingsInput } from "../../shared/credit-types.ts";
 import type { D1DatabaseLike, D1PreparedStatementLike } from "../env.ts";
+import { STAY_NAMES_SQL } from "./stay-sql.ts";
 
 export interface CreditSettingsRow {
   enabled: number;
@@ -75,6 +76,10 @@ export interface LedgerRow {
   units: number | null;
   note: string | null;
   actor_name: string | null;
+  /** The booking's stays ("House 01 + VIP 02") and dates, for a booking fee. */
+  stay_names: string | null;
+  check_in: string | null;
+  check_out: string | null;
   created_at: string;
 }
 
@@ -317,7 +322,8 @@ export class CreditRepository {
   async ledger(f: { before: string | null; limit: number }): Promise<LedgerRow[]> {
     const { results } = await this.db
       .prepare(
-        `SELECT l.id, l.entry_type, l.amount, l.balance_after, l.plan, b.booking_code, l.units, l.note, u.display_name AS actor_name, l.created_at
+        `SELECT l.id, l.entry_type, l.amount, l.balance_after, l.plan, b.booking_code, l.units, l.note, u.display_name AS actor_name,
+                CASE WHEN b.id IS NULL THEN NULL ELSE ${STAY_NAMES_SQL} END AS stay_names, b.check_in, b.check_out, l.created_at
            FROM credit_ledger l
            LEFT JOIN bookings b ON b.id = l.booking_id
            LEFT JOIN users u ON u.id = l.actor_id

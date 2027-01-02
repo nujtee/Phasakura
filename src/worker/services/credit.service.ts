@@ -57,7 +57,8 @@ export function toTopupDto(r: TopupRow): CreditTopupDto {
 function toLedgerDto(r: LedgerRow): CreditLedgerEntryDto {
   return {
     id: r.id, type: r.entry_type, amount: r.amount, balanceAfter: r.balance_after, plan: r.plan, bookingCode: r.booking_code,
-    units: r.units, note: r.note, actorName: r.actor_name, createdAt: r.created_at,
+    units: r.units, note: r.note, actorName: r.actor_name,
+    stayNames: r.stay_names, checkIn: r.check_in, checkOut: r.check_out, createdAt: r.created_at,
   };
 }
 

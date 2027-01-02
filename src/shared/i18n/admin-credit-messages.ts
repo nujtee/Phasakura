@@ -38,14 +38,14 @@ const th = {
     approved: "เติมเครดิตสำเร็จ {n} เครดิต",
     pending: "ส่งคำขอแล้ว รอผู้ดูแลระบบตรวจสอบ",
     historyTitle: "คำขอเติมของฉัน",
-    ledgerTitle: "รายการเครดิตเข้า-ออก",
+    ledgerTitle: "ประวัติการใช้เครดิต (เข้า-ออก)",
     noHistory: "ยังไม่มีรายการ",
     more: "ดูเพิ่ม",
   },
   status: { PENDING: "รอตรวจ", APPROVED: "อนุมัติ", REJECTED: "ไม่อนุมัติ" },
   ledger: {
     TOPUP: "เติมเครดิต", ADJUST_ADD: "เพิ่มยอดโดยผู้ดูแลระบบ", ADJUST_SUB: "ลดยอดโดยผู้ดูแลระบบ", FEE_CAPTURE: "ค่าธรรมเนียมการจอง", PLAN_CHANGE: "เปลี่ยนแพ็กเกจ",
-    date: "วันที่", type: "รายการ", amount: "เครดิต", balance: "คงเหลือ", detail: "รายละเอียด", units: "{n} หลัง",
+    date: "วันที่", type: "รายการ", amount: "เครดิต", balance: "คงเหลือ", detail: "รายละเอียด", units: "{n} หลัง", booking: "การจอง / ที่พัก", stay: "เข้าพัก {range}",
   },
   cols: { date: "วันที่", by: "ผู้ขอ", plan: "แพ็กเกจ", amount: "ยอด (บาท)", credited: "เข้า (เครดิต)", status: "สถานะ", check: "ตรวจอัตโนมัติ", actions: "การดำเนินการ" },
   reasons: {
@@ -199,7 +199,7 @@ const en: AdminCreditMessages = {
   status: { PENDING: "Waiting", APPROVED: "Approved", REJECTED: "Rejected" },
   ledger: {
     TOPUP: "Top-up", ADJUST_ADD: "Added by administrator", ADJUST_SUB: "Deducted by administrator", FEE_CAPTURE: "Booking fee", PLAN_CHANGE: "Plan changed",
-    date: "Date", type: "Entry", amount: "Credits", balance: "Balance", detail: "Detail", units: "{n} units",
+    date: "Date", type: "Entry", amount: "Credits", balance: "Balance", detail: "Detail", units: "{n} units", booking: "Booking / stay", stay: "Stay {range}",
   },
   cols: { date: "Date", by: "Requested by", plan: "Plan", amount: "Amount (THB)", credited: "Credited", status: "Status", check: "Automatic check", actions: "Actions" },
   reasons: {
@@ -349,7 +349,7 @@ const zhCN: AdminCreditMessages = {
   status: { PENDING: "待审核", APPROVED: "已批准", REJECTED: "未通过" },
   ledger: {
     TOPUP: "充值", ADJUST_ADD: "管理员增加", ADJUST_SUB: "管理员扣减", FEE_CAPTURE: "预订费用", PLAN_CHANGE: "更换套餐",
-    date: "日期", type: "项目", amount: "积分", balance: "余额", detail: "详情", units: "{n} 个单位",
+    date: "日期", type: "项目", amount: "积分", balance: "余额", detail: "详情", units: "{n} 个单位", booking: "预订 / 住宿", stay: "入住 {range}",
   },
   cols: { date: "日期", by: "申请人", plan: "套餐", amount: "金额（泰铢）", credited: "到账积分", status: "状态", check: "自动核验", actions: "操作" },
   reasons: {

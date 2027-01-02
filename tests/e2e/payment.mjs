@@ -554,6 +554,15 @@ await check("phone in LINE's in-app browser: 'Save QR image' shows the picture f
   if (SHOTS) await p.screenshot({ path: `${SHOTS}/save-qr-inapp.png` });
   await sheet.getByRole("button", { name: "ปิด" }).click();
   await sheet.waitFor({ state: "detached" });
+  // History: each booking fee names the booking (a link), what was booked and the stay dates.
+  const hist = p.locator(".adm-card", { has: p.getByRole("heading", { name: "ประวัติการใช้เครดิต (เข้า-ออก)" }) });
+  await hist.getByRole("columnheader", { name: "การจอง / ที่พัก" }).waitFor();
+  const feeRow = hist.locator("tr", { hasText: "ค่าธรรมเนียมการจอง" }).first();
+  if (await feeRow.count()) {
+    assert(/^BK-/.test(await feeRow.locator(".credit-ledger__stay a").innerText()), "booking link");
+    assert(/เข้าพัก/.test(await feeRow.locator(".credit-ledger__stay").innerText()), "stay dates");
+  }
+  if (SHOTS) await hist.screenshot({ path: `${SHOTS}/credit-ledger-stays.png` });
   await line.close();
 });
 
