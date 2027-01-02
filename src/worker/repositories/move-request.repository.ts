@@ -106,8 +106,59 @@ export class MoveRequestRepository {
       .bind(requestId, unitId, night, moveHold(requestId), now);
   }
 
-  releaseStatement(requestId: string): D1PreparedStatementLike {
-    return this.db.prepare("DELETE FROM booking_unit_nights WHERE booking_id IS NULL AND block_reason = ?1").bind(moveHold(requestId));
+  /**
+   * Holds own-tent camping on one new night for the request (migration 0072): the tent / tarp counters go up
+   * (their CHECKs refuse more than the night has, a closed night refuses any) and the hold is remembered.
+   */
+  holdCampingStatements(requestId: string, night: string, tents: number, tarps: number, now: string): D1PreparedStatementLike[] {
+    const mine = "EXISTS (SELECT 1 FROM booking_move_requests WHERE id = ?1 AND created_at = ?5)";
+    const out = [
+      this.db.prepare(
+        `INSERT OR IGNORE INTO camping_night_inventory (stay_date, max_tents, tents_used, is_override, updated_at)
+         SELECT ?2, max_tents_per_night, 0, 0, ?5 FROM camping_settings WHERE id = 1 AND ${mine}`,
+      ).bind(requestId, night, tents, tarps, now),
+      this.db.prepare(`UPDATE camping_night_inventory SET tents_used = tents_used + ?3, updated_at = ?5 WHERE stay_date = ?2 AND ${mine}`)
+        .bind(requestId, night, tents, tarps, now),
+    ];
+    if (tarps > 0) {
+      out.push(
+        this.db.prepare(
+          `INSERT OR IGNORE INTO camping_tarp_night_inventory (stay_date, max_tarps, tarps_used, updated_at)
+           SELECT ?2, max_tarps_per_night, 0, ?5 FROM camping_settings WHERE id = 1 AND ${mine}`,
+        ).bind(requestId, night, tents, tarps, now),
+        this.db.prepare(`UPDATE camping_tarp_night_inventory SET tarps_used = tarps_used + ?4, updated_at = ?5 WHERE stay_date = ?2 AND ${mine}`)
+          .bind(requestId, night, tents, tarps, now),
+      );
+    }
+    out.push(this.db.prepare(
+      `INSERT INTO booking_move_camping_holds (request_id, stay_date, tents, tarps, created_at) SELECT ?1, ?2, ?3, ?4, ?5 WHERE ${mine}`,
+    ).bind(requestId, night, tents, tarps, now));
+    return out;
+  }
+
+  /** Tents / tarps this request holds, by night. */
+  async campingHeld(requestId: string): Promise<{ stay_date: string; tents: number; tarps: number }[]> {
+    return withFallback(async () => (await this.db
+      .prepare("SELECT stay_date, tents, tarps FROM booking_move_camping_holds WHERE request_id = ?1")
+      .bind(requestId).all<{ stay_date: string; tents: number; tarps: number }>()).results, async () => []);
+  }
+
+  /** Gives back everything the request holds: rooms' nights, and tents / tarps (counters down, then forgotten). */
+  releaseStatements(requestId: string): D1PreparedStatementLike[] {
+    const held = (col: string, table: string) =>
+      `(SELECT h.${col} FROM booking_move_camping_holds h WHERE h.request_id = ?1 AND h.stay_date = ${table}.stay_date)`;
+    return [
+      this.db.prepare("DELETE FROM booking_unit_nights WHERE booking_id IS NULL AND block_reason = ?1").bind(moveHold(requestId)),
+      this.db.prepare(
+        `UPDATE camping_night_inventory SET tents_used = MAX(0, tents_used - ${held("tents", "camping_night_inventory")})
+          WHERE stay_date IN (SELECT stay_date FROM booking_move_camping_holds WHERE request_id = ?1)`,
+      ).bind(requestId),
+      this.db.prepare(
+        `UPDATE camping_tarp_night_inventory SET tarps_used = MAX(0, tarps_used - ${held("tarps", "camping_tarp_night_inventory")})
+          WHERE stay_date IN (SELECT stay_date FROM booking_move_camping_holds WHERE request_id = ?1 AND tarps > 0)`,
+      ).bind(requestId),
+      this.db.prepare("DELETE FROM booking_move_camping_holds WHERE request_id = ?1").bind(requestId),
+    ];
   }
 
   /** Guarded status change; RETURNING id says whether it happened. */

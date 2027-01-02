@@ -772,7 +772,7 @@ export interface GuestMoveStartDto {
   movesLeft: number;
   /** Earliest new check-in the guest may pick. */
   earliest: string;
-  /** null = may move; otherwise why not (MOVE_NOT_OFFERED, MOVE_NOT_CONFIRMED, MOVE_TOO_LATE, MOVE_LIMIT, MOVE_CAMPING). */
+  /** null = may move; otherwise why not (MOVE_NOT_OFFERED, MOVE_NOT_CONFIRMED, MOVE_TOO_LATE, MOVE_LIMIT). */
   blocked: string | null;
   /** The open request (waiting for the transfer / being checked), or the last one that ended. */
   request: GuestMoveRequestDto | null;

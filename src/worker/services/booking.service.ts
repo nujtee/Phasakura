@@ -970,10 +970,13 @@ export class BookingService {
       };
     }
     if (plan.tents > 0) {
-      const [settings, nights, tarpNights] = await Promise.all([
+      const [settings, nights, tarpNights, heldRows] = await Promise.all([
         this.moves.campingSettings(), this.moves.campingNights(from, until),
         plan.tarps > 0 ? this.moves.tarpNights(from, until) : Promise.resolve([]),
+        ownHold?.startsWith(moveHold("")) ? this.moveRequests.campingHeld(ownHold.slice(moveHold("").length)) : Promise.resolve([]),
       ]);
+      // Tents / tarps a guest's move request holds count as free for that request (they are its own).
+      const held = new Map(heldRows.map((r) => [r.stay_date, r]));
       const byDate = new Map(nights.map((n) => [n.stay_date, n]));
       const tarpByDate = new Map(tarpNights.map((n) => [n.stay_date, n]));
       const need = plan.tents;
@@ -981,12 +984,13 @@ export class BookingService {
         need,
         // A night locked from the calendar takes no tents at all (the DB refuses a rising counter there).
         free: (d) => (settings?.is_enabled !== 1 || (byDate.get(d)?.closed ?? 0) !== 0 ? 0
-          : (byDate.get(d)?.max_tents ?? settings.max_tents_per_night) - (byDate.get(d)?.tents_used ?? 0) + (own.has(d) ? need : 0)),
+          : (byDate.get(d)?.max_tents ?? settings.max_tents_per_night) - (byDate.get(d)?.tents_used ?? 0) + (own.has(d) ? need : 0) + (held.get(d)?.tents ?? 0)),
       };
       if (plan.tarps > 0) {
         tarps = {
           need: plan.tarps,
-          free: (d) => (tarpByDate.get(d)?.max_tarps ?? settings?.max_tarps_per_night ?? 0) - (tarpByDate.get(d)?.tarps_used ?? 0) + (own.has(d) ? plan.tarps : 0),
+          free: (d) => (tarpByDate.get(d)?.max_tarps ?? settings?.max_tarps_per_night ?? 0) - (tarpByDate.get(d)?.tarps_used ?? 0) + (own.has(d) ? plan.tarps : 0)
+            + (held.get(d)?.tarps ?? 0),
         };
       }
     }
@@ -1334,7 +1338,6 @@ export class BookingService {
     let blocked: string | null = null;
     if (settings.is_enabled !== 1) blocked = "MOVE_NOT_OFFERED";
     else if (row.booking_status !== "CONFIRMED") blocked = "MOVE_NOT_CONFIRMED";
-    else if (items.some((i) => !i.unit_id)) blocked = "MOVE_CAMPING";
     else if (row.check_in < earliest) blocked = "MOVE_TOO_LATE";
     else if (used >= settings.max_moves) blocked = "MOVE_LIMIT";
     const open = requests.find((r) => r.status === "AWAITING_PAYMENT" || r.status === "REVIEWING") ?? null;
@@ -1370,7 +1373,7 @@ export class BookingService {
     const last = c.open ?? c.requests[0] ?? null;
     return {
       bookingCode: row.booking_code, customerName: row.customer_name, checkIn: row.check_in, checkOut: row.check_out, nights: row.nights,
-      stays: c.items.filter((i) => i.unit_id).map((i) => ({ itemId: i.id, name: i.unit_name_snapshot })),
+      stays: c.items.map((i) => ({ itemId: i.id, name: i.unit_name_snapshot })),
       feeSatang: c.settings.fee_satang, minDaysBefore: c.settings.min_days_before, movesLeft: c.movesLeft, earliest: c.earliest,
       blocked: c.open ? null : c.blocked,
       request: last ? await this.guestMoveDto(row, last) : null,
@@ -1439,6 +1442,13 @@ export class BookingService {
     const holds = plan.units.flatMap((u) => stayDates(checkIn, row.nights)
       .filter((d) => !own.has(`${target(u)}|${d}`))
       .map((d) => this.moveRequests.holdStatement(id, target(u), d, at)));
+    // Own-tent camping: hold the tents (and tarp areas) on the new nights the booking does not already have.
+    if (plan.tents > 0) {
+      const ownDates = new Set(stayNights(row.check_in, row.check_out));
+      for (const d of stayDates(checkIn, row.nights).filter((x) => !ownDates.has(x))) {
+        holds.push(...this.moveRequests.holdCampingStatements(id, d, plan.tents, plan.tarps, at));
+      }
+    }
     try {
       await this.db.batch([
         this.moveRequests.insertStatement(req),
@@ -1449,7 +1459,8 @@ export class BookingService {
     } catch (error) {
       const text = String(error);
       if (/ux_move_requests_open|UNIQUE constraint failed: booking_move_requests/.test(text)) throw new ConflictError("A move of this booking is already waiting", "MOVE_REQUEST_OPEN");
-      if (/booking_unit_nights/.test(text)) throw new ConflictError("Those nights are not free", "DATES_UNAVAILABLE");
+      if (/booking_unit_nights|tents_used/.test(text)) throw new ConflictError("Those nights are not free", "DATES_UNAVAILABLE");
+      if (/tarps_used/.test(text)) throw new ConflictError("No tarp area is left on those nights", "TARP_FULL");
       throw error;
     }
     // Nothing to pay (no fee, no higher price): the stay moves now.
@@ -1478,7 +1489,7 @@ export class BookingService {
     if (!open) throw new ConflictError("No move is waiting for a transfer", "MOVE_REQUEST_NOT_OPEN");
     await this.db.batch([
       this.moveRequests.statusStatement(open.id, ["AWAITING_PAYMENT"], "CANCELLED", iso(this.clock())),
-      this.moveRequests.releaseStatement(open.id),
+      ...this.moveRequests.releaseStatements(open.id),
     ]);
     return this.guestMoveDto(row, (await this.moveRequests.find(open.id))!);
   }
@@ -1495,7 +1506,7 @@ export class BookingService {
     const row = await this.repo.findById(r.booking_id);
     const fail = async (reason: string) => [
       this.moveRequests.statusStatement(r.id, ["AWAITING_PAYMENT", "REVIEWING"], "FAILED", now, { reason, decidedBy }),
-      this.moveRequests.releaseStatement(r.id),
+      ...this.moveRequests.releaseStatements(r.id),
       ...(this.outbox?.moveEvent ? await this.outbox.moveEvent(r.id, r.booking_id, "FAILED", now) : []),
     ];
     if (!row || row.booking_status !== "CONFIRMED" || row.check_in !== r.from_check_in) return fail("BOOKING_CHANGED");
@@ -1509,7 +1520,7 @@ export class BookingService {
     }
     const { plan, rooms, newNames } = planned;
     return [
-      this.moveRequests.releaseStatement(r.id),
+      ...this.moveRequests.releaseStatements(r.id),
       ...this.moves.moveStatements({
         bookingId: row.id,
         from: { checkIn: row.check_in, checkOut: row.check_out },
@@ -1535,7 +1546,7 @@ export class BookingService {
     const now = iso(this.clock());
     await this.db.batch([
       this.moveRequests.statusStatement(r.id, ["AWAITING_PAYMENT", "REVIEWING"], "FAILED", now, { reason: "BOOKING_CHANGED", decidedBy }),
-      this.moveRequests.releaseStatement(r.id),
+      ...this.moveRequests.releaseStatements(r.id),
       ...(this.outbox?.moveEvent ? await this.outbox.moveEvent(r.id, r.booking_id, "FAILED", now) : []),
     ]);
   }
@@ -1557,7 +1568,7 @@ export class BookingService {
     if (!r) return [];
     return [
       this.moveRequests.statusStatement(r.id, ["REVIEWING"], "REJECTED", now, { reason, decidedBy }),
-      this.moveRequests.releaseStatement(r.id),
+      ...this.moveRequests.releaseStatements(r.id),
       ...(this.outbox?.moveEvent ? await this.outbox.moveEvent(r.id, r.booking_id, "REJECTED", now) : []),
     ];
   }
@@ -1569,7 +1580,7 @@ export class BookingService {
     for (const r of await this.moveRequests.ended(now)) {
       const results = await this.db.batch([
         this.moveRequests.statusStatement(r.id, r.why === "EXPIRED" ? ["AWAITING_PAYMENT"] : ["AWAITING_PAYMENT", "REVIEWING"], r.why, now),
-        this.moveRequests.releaseStatement(r.id),
+        ...this.moveRequests.releaseStatements(r.id),
       ]);
       if (results[0]?.results.length) n++;
     }

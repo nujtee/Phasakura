@@ -87,7 +87,10 @@
     "sql"
   ],
   "src/worker/repositories/move-request.repository.ts": [
-    "decided"
+    "decided",
+    "held(\"tarps\", \"camping_tarp_night_inventory\")",
+    "held(\"tents\", \"camping_night_inventory\")",
+    "mine"
   ],
   "src/worker/repositories/payment.repository.ts": [
     "qrReceiver",
