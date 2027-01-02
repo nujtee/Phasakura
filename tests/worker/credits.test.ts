@@ -125,6 +125,14 @@ describe("app fee on bookings", () => {
       "SELECT entry_type, amount, balance_after, units FROM credit_ledger ORDER BY created_at, entry_type");
     assert.deepEqual(ledger.map((l) => [l.entry_type, l.amount, l.balance_after]), [["ADJUST_ADD", 1000, 1000], ["FEE_CAPTURE", -100, 900]]);
     assert.equal(ledger[1]!.units, 5);
+    // The history names the booking, what was booked and the stay dates.
+    const api = (await h.api<Page<CreditLedgerEntryDto>>("GET", "/api/admin/credits/ledger", { token: await setupRoot(h) })).data.items;
+    const fee = api.find((l) => l.type === "FEE_CAPTURE")!;
+    assert.equal(fee.bookingCode, b.data.bookingCode);
+    assert.equal(fee.stayNames?.split(" + ").length, 4, fee.stayNames ?? "");
+    assert.match(fee.checkIn ?? "", /^\d{4}-\d{2}-\d{2}$/);
+    assert.ok(fee.checkOut! > fee.checkIn!);
+    assert.equal(api.find((l) => l.type === "ADJUST_ADD")!.stayNames, null);
     // Cancelling after payment gives nothing back (the fee was earned).
     const cancel = await h.api(`POST`, `/api/admin/bookings/${b.data.bookingCode}/cancel`, { token: (await setupRoot(h)), body: { reason: "guest changed plans" } });
     assert.equal(cancel.status, 200, JSON.stringify(cancel.body));

@@ -4879,3 +4879,8 @@
 @media (max-width: 520px) {
   .calp-campdlg__state { justify-items: start; width: 100%; }
 }
+
+/* Credits → history: which booking / stay a fee was for. */
+.credit-ledger__stay { min-width: 12rem; line-height: 1.45; }
+.credit-ledger__stay a { font-weight: 600; }
+.credit-ledger th { white-space: nowrap; }

@@ -84,6 +84,10 @@ export interface CreditLedgerEntryDto {
   units: number | null;
   note: string | null;
   actorName: string | null;
+  /** Booking fee: what was booked ("House 01 + VIP 02") and the stay dates (YYYY-MM-DD). */
+  stayNames: string | null;
+  checkIn: string | null;
+  checkOut: string | null;
   createdAt: string;
 }
 
