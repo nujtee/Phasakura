@@ -220,7 +220,7 @@ describe("guest moves the stay — request, slip, verified → moved", () => {
     assert.deepEqual(holds(), []);
   });
 
-  it("staff cannot move the dates while the guest's move is open; camping bookings cannot move online", async () => {
+  it("staff cannot move the dates while the guest's move is open; camping bookings may move online", async () => {
     const { h, admin, settings, confirmed, ask, start } = await setup();
     await settings();
     const b = await confirmed();
@@ -237,6 +237,87 @@ describe("guest moves the stay — request, slip, verified → moved", () => {
     await h.api("POST", `/api/admin/bookings/${camp.data.bookingCode}/payments`, {
       token: admin, body: { amountSatang: camp.data.totalSatang, method: "BANK_TRANSFER", paidAt: "2027-01-10T02:00:00Z" },
     });
-    assert.equal((await start(camp.data.bookingCode)).data.blocked, "MOVE_CAMPING");
+    assert.equal((await start(camp.data.bookingCode)).data.blocked, null, "own-tent camping moves online too (below)");
+  });
+});
+
+describe("guest moves a booking with own-tent camping", () => {
+  const tents = (h: Harness) => Object.fromEntries(h.db.all<{ stay_date: string; tents_used: number }>(
+    "SELECT stay_date, tents_used FROM camping_night_inventory WHERE tents_used > 0 ORDER BY stay_date").map((r) => [r.stay_date, r.tents_used]));
+  const held = (h: Harness) => h.db.all<{ stay_date: string; tents: number }>(
+    "SELECT stay_date, tents FROM booking_move_camping_holds ORDER BY stay_date").map((r) => `${r.stay_date}×${r.tents}`);
+  async function camper(s: Awaited<ReturnType<typeof setup>>, n: number, checkIn = "2027-02-01", checkOut = "2027-02-03") {
+    const body = { checkIn, checkOut, adults: 2, children: 0, stay: { kind: "CAMPING", tents: n }, food: [], lang: "th" };
+    const q = await s.h.api<QuoteDto>("POST", "/api/public/bookings/quote", { body });
+    assert.equal(q.status, 200, JSON.stringify(q.body));
+    const res = await s.h.api<PublicBookingDto>("POST", "/api/public/bookings", {
+      body: { ...body, customer: { name: "Camper", phone: PHONE }, privacyAccepted: true, expectedTotalSatang: q.data.totalSatang, idempotencyKey: key() },
+    });
+    assert.equal(res.status, 201, JSON.stringify(res.body));
+    await s.h.api("POST", `/api/admin/bookings/${res.data.bookingCode}/payments`, {
+      token: s.admin, body: { amountSatang: res.data.totalSatang, method: "BANK_TRANSFER", paidAt: "2027-01-10T02:00:00Z" },
+    });
+    s.h.advance(60_000);
+    return res.data;
+  }
+
+  it("the tents on the new nights are held while the guest pays; paid: the stay moves and the counts follow", async () => {
+    const s = await setup();
+    const { h, admin, settings, start, guest, ask, sendSlip, get } = s;
+    await settings();
+    const b = await camper(s, 2);
+    const st = await start(b.bookingCode);
+    assert.equal(st.data.blocked, null);
+    assert.equal(st.data.stays.length, 1, "the camping line is listed");
+    const cal = (await guest("/calendar", b.bookingCode, { from: "2027-02-10", days: 10 })) as { status: number; data: BookingMoveOptionsDto };
+    assert.equal(cal.status, 200, JSON.stringify(cal));
+    const rooms = (await guest("/rooms", b.bookingCode, { checkIn: "2027-02-15" })) as { status: number; data: BookingMoveRoomsDto };
+    assert.equal(rooms.status, 200, JSON.stringify(rooms));
+    assert.deepEqual(rooms.data.stays, [], "no room to choose for own tents");
+    assert.deepEqual(tents(h), { "2027-02-01": 2, "2027-02-02": 2 });
+
+    const req = await ask(b.bookingCode, "2027-02-02", []);
+    assert.equal(req.status, 201, JSON.stringify(req));
+    assert.equal(req.data.amountSatang, 30_000, "the fee only");
+    // A day later: 02-02 is its own already, only 02-03 is held.
+    assert.deepEqual(held(h), ["2027-02-03×2"]);
+    assert.deepEqual(tents(h), { "2027-02-01": 2, "2027-02-02": 2, "2027-02-03": 2 });
+
+    h.verifier(verifier(30_000));
+    const sent = await sendSlip(b.bookingCode, 11);
+    assert.equal(sent.status, 201, JSON.stringify(sent.error));
+    assert.equal(sent.data.move.request?.status, "APPROVED", JSON.stringify(sent.data.move.request));
+    const after = await get(b.bookingCode);
+    assert.deepEqual([after.checkIn, after.checkOut], ["2027-02-02", "2027-02-04"]);
+    assert.deepEqual(held(h), []);
+    assert.deepEqual(tents(h), { "2027-02-02": 2, "2027-02-03": 2 }, "old nights given back, new nights counted once");
+    void admin;
+  });
+
+  it("full on the new nights: refused; given up / expired: the held tents go back", async () => {
+    const s = await setup();
+    const { h, settings, guest, ask } = s;
+    await settings({ maxMoves: 3 });
+    const max = h.db.all<{ max_tents_per_night: number }>("SELECT max_tents_per_night FROM camping_settings WHERE id = 1")[0]!.max_tents_per_night;
+    const b = await camper(s, 1);
+    // Someone else's tents fill 02-20.
+    h.db.run("INSERT INTO camping_night_inventory (stay_date, max_tents, tents_used, is_override, updated_at) VALUES ('2027-02-20', ?, ?, 0, '2027-01-10T00:00:00Z')", max, max);
+    assert.equal((await ask(b.bookingCode, "2027-02-19", [])).error?.code, "DATES_UNAVAILABLE");
+    assert.deepEqual(held(h), []);
+
+    const req = await ask(b.bookingCode, "2027-02-10", []);
+    assert.equal(req.status, 201, JSON.stringify(req));
+    assert.deepEqual(held(h), ["2027-02-10×1", "2027-02-11×1"]);
+    const gaveUp = (await guest("/cancel", b.bookingCode)) as { status: number; data: GuestMoveRequestDto };
+    assert.equal(gaveUp.data.status, "CANCELLED");
+    assert.deepEqual(held(h), []);
+    assert.deepEqual(tents(h), { "2027-02-01": 1, "2027-02-02": 1, "2027-02-20": max });
+
+    await ask(b.bookingCode, "2027-02-12", []);
+    assert.equal(tents(h)["2027-02-12"], 1);
+    h.advance(61 * 60_000);
+    await h.app.scheduled(h.env);
+    assert.deepEqual(held(h), []);
+    assert.equal(tents(h)["2027-02-12"], undefined, "expired: given back");
   });
 });
